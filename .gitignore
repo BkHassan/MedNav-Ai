@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+robotics/ros2_ws/build/
+robotics/ros2_ws/install/
+robotics/ros2_ws/log/
+
+*.vdi

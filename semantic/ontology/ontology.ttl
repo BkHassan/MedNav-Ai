@@ -1,0 +1,120 @@
+
+@prefix med: <http://mednav.ai/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Ontology
+med:MedNavOntology
+    rdf:type owl:Ontology ;
+    rdfs:label "MedNav AI Ontology" .
+
+# 1. Equipment classes
+med:Equipement rdf:type owl:Class .
+
+med:Materiel
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Equipement .
+
+med:MedicamentFictif
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Equipement .
+
+med:DossierFictif
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Equipement .
+
+# 2. Location classes
+med:Zone rdf:type owl:Class .
+
+med:Stockage
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Zone .
+
+med:ZoneControlee
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Zone .
+
+med:Pharmacie
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:ZoneControlee .
+
+med:Reception
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Zone .
+
+med:Salle
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Zone .
+
+med:BureauMedical
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:ZoneControlee .
+
+# 3. User roles
+med:Role rdf:type owl:Class .
+
+med:InfirmiereStandard
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Role .
+
+med:InfirmiereMajeure
+    rdf:type owl:Class ;
+    rdfs:subClassOf med:Role .
+
+# 4. Object properties
+med:estStockeDans
+    rdf:type owl:ObjectProperty ;
+    rdfs:domain med:Equipement ;
+    rdfs:range med:Zone .
+
+med:appartientCategorie
+    rdf:type owl:ObjectProperty ;
+    rdfs:domain med:Equipement ;
+    rdfs:range med:CategorieArticle .
+
+# 5. Stock properties
+med:quantiteDisponible
+    rdf:type owl:DatatypeProperty ;
+    rdfs:domain med:Equipement ;
+    rdfs:range xsd:integer .
+
+med:quantiteReservee
+    rdf:type owl:DatatypeProperty ;
+    rdfs:domain med:Equipement ;
+    rdfs:range xsd:integer .
+
+# 6. Navigation properties
+med:poseX
+    rdf:type owl:DatatypeProperty ;
+    rdfs:domain med:Zone ;
+    rdfs:range xsd:decimal .
+
+med:poseY
+    rdf:type owl:DatatypeProperty ;
+    rdfs:domain med:Zone ;
+    rdfs:range xsd:decimal .
+
+med:poseYaw
+    rdf:type owl:DatatypeProperty ;
+    rdfs:domain med:Zone ;
+    rdfs:range xsd:decimal .
+
+# 7. Permission properties
+med:autoriseCategorie
+    rdf:type owl:ObjectProperty ;
+    rdfs:domain med:Role ;
+    rdfs:range med:CategorieArticle .
+
+# 8. Article categories
+med:CategorieArticle rdf:type owl:Class .
+
+med:CategorieMateriel
+    rdf:type owl:NamedIndividual, med:CategorieArticle .
+
+med:CategorieMedicament
+    rdf:type owl:NamedIndividual, med:CategorieArticle .
+
+med:CategorieDossier
+    rdf:type owl:NamedIndividual, med:CategorieArticle .

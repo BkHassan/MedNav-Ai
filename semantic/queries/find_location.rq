@@ -1,0 +1,10 @@
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?name ?x ?y ?yaw
+WHERE {
+    med:Salle204 rdfs:label ?name ;
+                 med:poseX ?x ;
+                 med:poseY ?y ;
+                 med:poseYaw ?yaw .
+}

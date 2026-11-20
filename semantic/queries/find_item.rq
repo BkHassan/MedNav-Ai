@@ -1,0 +1,11 @@
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?item ?label ?location ?quantity
+WHERE {
+    ?item rdfs:label ?label ;
+          med:estStockeDans ?location ;
+          med:quantiteDisponible ?quantity .
+
+    FILTER(CONTAINS(LCASE(STR(?label)), "pansement"))
+}

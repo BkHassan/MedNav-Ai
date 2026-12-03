@@ -317,6 +317,31 @@ def test_goal_of_another_mission_is_never_taken_for_this_one(hospital, monkeypat
     assert outcome(hospital.see(second)) == ("FAILED", "NAVIGATION_TIMEOUT", False)
 
 
+def test_answer_about_another_goal_is_ignored(hospital, monkeypatch):
+    hospital.bridge.script("STEP-01", NavigationStatus.RUNNING)
+    mission_id = hospital.ask()
+    hospital.take_in()
+    hospital.work(3)
+    other = GoalState(goal_id="MOCK-other", status=NavigationStatus.SUCCEEDED)
+    monkeypatch.setattr(hospital.bridge, "get_goal", lambda goal_id: other)
+    hospital.work(5)
+    assert outcome(hospital.see(mission_id)) == ("TO_PICKUP", None, False)
+
+
+def test_bridge_only_hears_from_the_worker_and_only_about_the_goal(hospital):
+    mission_id = hospital.ask()
+    hospital.take_in()
+    assert hospital.bridge.sent == []  # the HTTP request is already over
+    hospital.work()
+    assert [(goal.mission_id, goal.step_id) for goal in hospital.bridge.sent] == [
+        (mission_id, step_id) for step_id in ("STEP-01", "STEP-03", "STEP-05")
+    ]
+    for goal in hospital.bridge.sent:
+        assert set(goal.model_dump()) == {"mission_id", "step_id", "target"}
+    assert "goal_id" not in str(hospital.see(mission_id))
+    assert not [r for r in hospital.app.url_map.iter_rules() if "internal" in r.rule]
+
+
 def test_lost_reservation_answer_is_released(hospital):
     free = hospital.stock.free["kit_pansement"]
     hospital.stock.fail_next(ServiceTimeout(), ServiceUnavailable(), ServiceTimeout())

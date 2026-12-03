@@ -311,6 +311,47 @@ def test_lost_reservation_answer_is_released(hospital):
     assert hospital.stock.free["kit_pansement"] == free
 
 
+def test_crash_after_the_reservation_does_not_reserve_twice(hospital, monkeypatch):
+    free = hospital.stock.free["kit_pansement"]
+    mission_id = hospital.ask()
+
+    def crash(*_):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.orchestration.intake._save_steps", crash)
+        with pytest.raises(KeyboardInterrupt):
+            hospital.take_in()
+    assert hospital.see(mission_id)["status"] == "VALIDATING"
+    assert hospital.stock.free["kit_pansement"] == free - 1
+
+    hospital.restart_worker()
+    hospital.take_in()
+    assert hospital.see(mission_id)["status"] == "QUEUED"
+    assert hospital.stock.free["kit_pansement"] == free - 1
+
+
+def test_invalid_position_reserves_and_moves_nothing(hospital):
+    place = {"zone_id": "stock", "frame": "map", "x": 2.0, "y": 3.0, "yaw": 0.0}
+    hospital.semantic.reply_with(
+        {
+            "allowed": True,
+            "available": True,
+            "item_id": "kit_pansement",
+            "quantity": 1,
+            "pickup": place,
+            "dropoff": place | {"frame": "odom"},
+            "reason_code": None,
+        }
+    )
+    mission_id = hospital.ask()
+    hospital.take_in()
+    hospital.work()
+    mission = hospital.see(mission_id)
+    assert outcome(mission) == ("FAILED", "INVALID_RESPONSE", False)
+    assert mission["steps"] == stock_events(mission) == hospital.bridge.sent == []
+
+
 def test_delivery_is_decremented_once_despite_lost_answers(hospital):
     mission_id = hospital.ask()
     hospital.take_in()

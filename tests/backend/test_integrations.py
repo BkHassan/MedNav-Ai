@@ -13,6 +13,7 @@ from app.integrations.mocks import (
     MockMissionPlanner,
     MockNavigationBridge,
     MockSemanticService,
+    MockStockService,
 )
 from app.integrations.navigation import GoalState, NavigationGoal
 from app.integrations.semantic import SemanticResponse
@@ -135,7 +136,11 @@ def test_senior_nurse_is_allowed_restricted_items(item, place):
         {"dropoff": CONTRACT_C["dropoff"] | {"frame": "odom"}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": float("nan")}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": "8.0"}},
+        {"pickup": CONTRACT_C["pickup"] | {"yaw": None}},
+        {"pickup": CONTRACT_C["pickup"] | {"y": float("inf")}},
+        {"pickup": CONTRACT_C["pickup"] | {"zone_id": ""}},
         {"pickup": CONTRACT_C["pickup"] | {"zone_id": "z" * 65}},
+        {"pickup": {"zone_id": "stock"}},
         {"item_id": "i" * 256},
         {"reason_code": "OUT_OF_STOCK"},
         {"allowed": False, "reason_code": "R" * 65},
@@ -178,6 +183,41 @@ def test_plan_with_an_unverified_place_is_refused():
         planner.reply_with(bad)
         with pytest.raises(InvalidPayload, match="Plan"):
             planner.build_plan("MIS-0001", VERIFIED, HOME)
+
+
+# --- Contract E: stock (provisional operations, see backend/docs/stock-boundary.md)
+
+
+@pytest.fixture
+def stock():
+    stock = MockStockService()
+    stock.free["kit_pansement"] = 2
+    return stock
+
+
+def test_finding_an_item_reserves_nothing(stock):
+    assert MockSemanticService().check(Role.STANDARD, "kit de pansement", "salle 204").available
+    stock.commit("MIS-0001")
+    assert (stock.free["kit_pansement"], stock.delivered) == (2, [])
+
+
+def test_repeated_stock_operations_count_once(stock):
+    assert [stock.reserve("MIS-0001", "kit_pansement") for _ in range(3)] == [True] * 3
+    assert stock.free["kit_pansement"] == 1
+    stock.commit("MIS-0001")
+    stock.commit("MIS-0001")
+    assert (stock.free["kit_pansement"], stock.delivered) == (1, ["MIS-0001"])
+
+    stock.reserve("MIS-0002", "kit_pansement")
+    stock.release("MIS-0002")
+    stock.release("MIS-0002")
+    assert stock.free["kit_pansement"] == 1
+
+
+def test_missions_cannot_reserve_more_than_the_stock(stock):
+    missions = ("MIS-0001", "MIS-0002", "MIS-0003")
+    assert [stock.reserve(m, "kit_pansement") for m in missions] == [True, True, False]
+    assert stock.reserve("MIS-0004", "unknown") is False
 
 
 # --- Contract D: ROS Bridge
@@ -254,6 +294,8 @@ def test_unreachable_bridge_receives_nothing(bridge, goal):
         (GoalState, {"status": "RUNNING"}),
         (GoalState, {"goal_id": "", "status": "RUNNING"}),
         (GoalState, {"goal_id": "G" * 65, "status": "RUNNING"}),
+        (NavigationGoal, CONTRACT_D | {"target": CONTRACT_D["target"] | {"frame": "odom"}}),
+        (NavigationGoal, CONTRACT_D | {"target": CONTRACT_D["target"] | {"yaw": float("nan")}}),
     ],
 )
 def test_malformed_goal_or_state_is_refused(model, body):

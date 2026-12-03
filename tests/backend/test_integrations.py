@@ -139,6 +139,7 @@ def test_senior_nurse_is_allowed_restricted_items(item, place):
         {"dropoff": CONTRACT_C["dropoff"] | {"x": "8.0"}},
         {"pickup": CONTRACT_C["pickup"] | {"zone_id": "z" * 65}},
         {"item_id": "i" * 256},
+        {"reason_code": "OUT_OF_STOCK"},
         {"allowed": False, "reason_code": "R" * 65},
         {"unexpected": 1},
     ],

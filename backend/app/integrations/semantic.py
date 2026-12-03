@@ -38,6 +38,8 @@ class SemanticResponse(Contract):
         if self.allowed and self.available:
             if not (self.item_id and self.quantity and self.pickup and self.dropoff):
                 raise ValueError("an accepted request needs item, quantity, pickup and dropoff")
+            if self.reason_code:
+                raise ValueError("an accepted request has no refusal code")
         return self
 
 

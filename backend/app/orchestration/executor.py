@@ -111,6 +111,8 @@ class Executor:
             pose = Pose(frame="map", x=step.x, y=step.y, yaw=step.yaw)
             goal = NavigationGoal(mission_id=mission.public_id, step_id=step.step_id, target=pose)
             state = self.bridge.send_goal(goal)
+            if db.session.scalar(select(MissionStep.id).filter_by(goal_id=state.goal_id).limit(1)):
+                raise InvalidPayload("GoalState: this goal belongs to another step")
             step.goal_id = state.goal_id
         else:
             state = self.bridge.get_goal(step.goal_id)

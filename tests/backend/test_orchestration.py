@@ -15,6 +15,7 @@ from app.integrations.mocks import (
     MockSemanticService,
     MockStockService,
 )
+from app.integrations.navigation import GoalState
 from app.models import MissionStatus, NavigationStatus, utc_now
 from app.services.lifecycle import InvalidTransition, transition
 from app.orchestration.executor import Executor, reset_robot
@@ -296,6 +297,24 @@ def test_lost_goal_answer_sends_one_goal(hospital, error):
     hospital.work()
     assert hospital.see(mission_id)["status"] == "COMPLETED"
     assert len(hospital.bridge.sent) == 3
+
+
+def test_goal_of_another_mission_is_never_taken_for_this_one(hospital, monkeypatch):
+    """Every mission has a STEP-01: a bridge could confuse them."""
+    first = hospital.ask()
+    hospital.take_in()
+    hospital.work()
+    assert hospital.see(first)["status"] == "COMPLETED"
+
+    old = GoalState(goal_id=f"MOCK-{first}-STEP-01", status=NavigationStatus.SUCCEEDED)
+    monkeypatch.setattr(hospital.bridge, "send_goal", lambda goal: old)
+    second = hospital.ask()
+    hospital.take_in()
+    hospital.work(10)
+    assert outcome(hospital.see(second)) == ("TO_PICKUP", None, False)
+    hospital.clock += timedelta(minutes=11)
+    hospital.work(1)
+    assert outcome(hospital.see(second)) == ("FAILED", "NAVIGATION_TIMEOUT", False)
 
 
 def test_lost_reservation_answer_is_released(hospital):

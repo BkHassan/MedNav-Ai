@@ -17,3 +17,12 @@ for row in results:
     print(f"Categorie : {row.category}")
     print(f"Article : {row.label}")
     print("-------------------------")
+
+# Test de refus d'accès
+with open("semantic/queries/test_access.rq", encoding="utf-8") as file:
+    query = file.read()
+
+result = g.query(query)
+
+print("\n--- TEST REFUS D'ACCES ---")
+print("Infirmière standard autorisée à demander le médicament :", result.askAnswer)

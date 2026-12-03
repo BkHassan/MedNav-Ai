@@ -16,6 +16,7 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024
     # Replace connections that MySQL closed while the backend was idle.
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    NAVIGATION_TIMEOUT = timedelta(minutes=10)  # for one step
     SESSION_LIFETIME = timedelta(hours=8)
     SESSION_COOKIE_NAME = "mednav_session"
     SESSION_COOKIE_HTTPONLY = True

@@ -6,6 +6,7 @@ from sqlalchemy.exc import DatabaseError, IntegrityError
 
 from app.models import Mission, MissionEvent, MissionStatus, MissionStep, Role, User
 from app.services.missions import get_mission, list_missions
+from worker import WorkerLock
 
 
 @pytest.fixture
@@ -147,3 +148,13 @@ def test_seed_creates_both_roles(session, run_sql_file):
     assert [u.public_id for u in users] == ["USR-001", "USR-002", "USR-003", "USR-004"]
     assert {u.role for u in users} == {Role.STANDARD, Role.MAJEURE}
     assert users[0].full_name == "Amina Démo"
+
+
+def test_only_one_worker_can_run(session):
+    first, second = WorkerLock(), WorkerLock()
+    try:
+        assert first.acquire() and first.is_held()
+        assert not second.acquire() and not second.is_held()
+    finally:
+        first.close()
+        second.close()

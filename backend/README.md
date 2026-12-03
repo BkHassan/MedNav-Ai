@@ -1,7 +1,7 @@
 # MedNav AI: backend Flask
 
-API REST du projet : authentification, missions et historique. L'orchestration
-n'est pas encore en place : une mission créée reste au statut `CREATED`.
+API REST du projet : authentification, missions et historique, et worker qui
+exécute les missions. Les services externes sont encore des mocks.
 
 ## Installation
 
@@ -52,6 +52,35 @@ flask --app backend/wsgi.py run --debug
 
 `GET http://localhost:5000/api/health` renvoie `{"status": "ok"}`. Cette route
 indique que Flask répond ; elle ne teste ni MySQL ni les autres services.
+
+Dans un second terminal, lancer le worker. Sans lui, les missions restent au
+statut `CREATED` :
+
+```powershell
+python backend/worker.py
+```
+
+## Missions
+
+- **Préparation** (`app/orchestration/intake.py`) : LLM, service sémantique,
+  planificateur, réservation, puis `QUEUED`. Un refus ou une demande ambiguë
+  donne `REJECTED` avec un `reason_code` ; une panne de service donne `FAILED`.
+- **Exécution** (`app/orchestration/executor.py`) : une seule mission à la fois.
+  `COMPLETED` n'apparaît qu'après le retour confirmé à la base.
+- **Échec de navigation** : `FAILED` avant le chargement, `INTERRUPTED` après ;
+  `delivered` garde la réalité. Une étape sans résultat échoue après 10 minutes.
+- **File en pause** : après un tel échec, aucune mission ne démarre tant que
+  personne n'a vérifié le robot puis lancé :
+
+```powershell
+python backend/worker.py reset-robot
+```
+
+- **Statuts, événements et points non tranchés** : voir
+  [le cycle de vie](docs/mission-lifecycle.md).
+- **Un seul worker** : un verrou MySQL empêche d'en lancer deux.
+- **Stock** : Flask ne modifie aucune quantité ; voir
+  [la frontière proposée](docs/stock-boundary.md).
 
 ## API
 

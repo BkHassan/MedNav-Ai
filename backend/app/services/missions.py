@@ -22,7 +22,9 @@ def create_mission(author: User, command: str, key: str | None = None) -> tuple[
         return mission, False
     created = MissionStatus.CREATED
     mission = Mission(author=author, command_text=command, status=created, idempotency_key=key)
-    mission.events.append(MissionEvent(type="STATUS", to_status=created))
+    mission.events.append(
+        MissionEvent(type="STATUS", source=author.public_id, to_status=created)
+    )
     db.session.add(mission)
     try:
         db.session.commit()

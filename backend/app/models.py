@@ -33,10 +33,22 @@ class MissionStatus(StrEnum):
     INTERRUPTED = "INTERRUPTED"
 
 
-class StepStatus(StrEnum):
-    """Contract D states. A step that has not started has no status."""
+class NavigationStatus(StrEnum):
+    """States of a navigation goal in the ROS Bridge (contract D)."""
 
     ACCEPTED = "ACCEPTED"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    CANCELED = "CANCELED"
+
+
+class StepStatus(StrEnum):
+    """Status of a mission step. A step that has not started has none.
+
+    The CdC names StepStatus without its values: these reuse contract D's words.
+    """
+
     RUNNING = "RUNNING"
     SUCCEEDED = "SUCCEEDED"
     FAILED = "FAILED"
@@ -150,6 +162,7 @@ class MissionStep(db.Model):
     y: Mapped[float | None]
     yaw: Mapped[float | None]
     status: Mapped[StepStatus | None] = mapped_column(Enum(StepStatus))
+    navigation_status: Mapped[NavigationStatus | None] = mapped_column(Enum(NavigationStatus))
     goal_id: Mapped[str | None]
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -163,8 +176,11 @@ class MissionEvent(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     mission_id: Mapped[int] = mapped_column(ForeignKey("missions.id"))
     type: Mapped[str]
+    source: Mapped[str]
     from_status: Mapped[MissionStatus | None] = mapped_column(Enum(MissionStatus))
     to_status: Mapped[MissionStatus | None] = mapped_column(Enum(MissionStatus))
+    reason_code: Mapped[str | None]
+    step_id: Mapped[str | None]
     message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 

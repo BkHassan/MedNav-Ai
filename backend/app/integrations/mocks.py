@@ -12,7 +12,7 @@ import unicodedata
 from collections import deque
 from dataclasses import dataclass
 
-from ..models import Role, StepStatus
+from ..models import NavigationStatus, Role
 from .base import Contract, ServiceError, ServiceTimeout, ServiceUnavailable, read_payload
 from .inventory import InventoryItem
 from .llm import ParsedCommand
@@ -226,7 +226,7 @@ class MockMissionPlanner(_Scripted):
 class _Goal:
     step_id: str
     upcoming: deque
-    status: StepStatus = StepStatus.ACCEPTED
+    status: NavigationStatus = NavigationStatus.ACCEPTED
 
 
 class MockNavigationBridge:
@@ -234,13 +234,13 @@ class MockNavigationBridge:
 
     A goal is ACCEPTED, then RUNNING, then SUCCEEDED, unless a test decides:
 
-        bridge.script("STEP-01", StepStatus.RUNNING)    # stays RUNNING...
-        bridge.script("STEP-01", StepStatus.FAILED)     # ...until told otherwise
-        bridge.script("STEP-03", ServiceTimeout(), StepStatus.SUCCEEDED)
+        bridge.script("STEP-01", NavigationStatus.RUNNING)    # stays RUNNING...
+        bridge.script("STEP-01", NavigationStatus.FAILED)     # ...until told otherwise
+        bridge.script("STEP-03", ServiceTimeout(), NavigationStatus.SUCCEEDED)
         bridge.fail_next_send(ServiceUnavailable())
     """
 
-    _FINAL = (StepStatus.SUCCEEDED, StepStatus.FAILED, StepStatus.CANCELED)
+    _FINAL = (NavigationStatus.SUCCEEDED, NavigationStatus.FAILED, NavigationStatus.CANCELED)
 
     def __init__(self):
         self.sent: list[NavigationGoal] = []
@@ -248,7 +248,7 @@ class MockNavigationBridge:
         self._scripts: dict[str, tuple] = {}
         self._send_error: ServiceError | None = None
 
-    def script(self, step_id: str, *states: StepStatus | ServiceError) -> None:
+    def script(self, step_id: str, *states: NavigationStatus | ServiceError) -> None:
         """Set what the next polls of this step return. The last state remains."""
         self._scripts[step_id] = states
         for goal in self._goals.values():
@@ -266,7 +266,7 @@ class MockNavigationBridge:
         # PROVISIONAL: sending a step again returns the same goal.
         goal_id = f"MOCK-{goal.mission_id}-{goal.step_id}"
         if goal_id not in self._goals:
-            states = self._scripts.get(goal.step_id, (StepStatus.RUNNING, StepStatus.SUCCEEDED))
+            states = self._scripts.get(goal.step_id, (NavigationStatus.RUNNING, NavigationStatus.SUCCEEDED))
             self._goals[goal_id] = _Goal(goal.step_id, deque(states))
             self.sent.append(goal)
         if error:

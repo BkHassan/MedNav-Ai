@@ -4,7 +4,7 @@ from typing import Annotated, Protocol
 
 from pydantic import Field
 
-from ..models import StepStatus
+from ..models import NavigationStatus
 from .base import Contract, Name
 from .semantic import Pose
 
@@ -21,7 +21,7 @@ class GoalState(Contract):
     """PROVISIONAL: the CdC gives the statuses, but not the field names."""
 
     goal_id: Name
-    status: Annotated[StepStatus, Field(strict=False)]
+    status: Annotated[NavigationStatus, Field(strict=False)]
 
 
 class NavigationBridge(Protocol):

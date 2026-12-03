@@ -67,8 +67,10 @@ CREATE TABLE mission_steps (
   x           DOUBLE       NULL,
   y           DOUBLE       NULL,
   yaw         DOUBLE       NULL,
-  -- NULL means not started. The values are those of contract D
-  status      ENUM('ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
+  -- Status of the step itself, virtual ones included. NULL means not started
+  status      ENUM('RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
+  -- Last state given by the ROS Bridge (contract D). NULL for virtual steps
+  navigation_status ENUM('ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
   -- Command identifier returned by the ROS Bridge
   goal_id     VARCHAR(64)  NULL,
   started_at  DATETIME(6)  NULL,
@@ -88,6 +90,8 @@ CREATE TABLE mission_events (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   mission_id  INT UNSIGNED NOT NULL,
   type        VARCHAR(32)  NOT NULL,
+  -- Who caused it: a user (USR-004), a service (LLM, ROS_BRIDGE...), WORKER or OPERATOR
+  source      VARCHAR(16)  NOT NULL,
   from_status ENUM('CREATED', 'INTERPRETING', 'VALIDATING', 'QUEUED',
                    'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                    'DELIVERING', 'RETURNING', 'COMPLETED',
@@ -96,6 +100,8 @@ CREATE TABLE mission_events (
                    'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                    'DELIVERING', 'RETURNING', 'COMPLETED',
                    'REJECTED', 'FAILED', 'INTERRUPTED') NULL,
+  reason_code VARCHAR(64)  NULL,
+  step_id     VARCHAR(16)  NULL,
   message     TEXT         NULL,
   created_at  DATETIME(6)  NOT NULL,
   PRIMARY KEY (id),

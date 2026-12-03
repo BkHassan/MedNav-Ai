@@ -19,9 +19,9 @@ from app.integrations.mocks import (
 from app.integrations.navigation import GoalState, NavigationGoal
 from app.integrations.semantic import SemanticResponse
 from app.integrations.services import IMPLEMENTATIONS, build_service
-from app.models import Role, StepStatus
+from app.models import NavigationStatus, Role
 
-ACCEPTED, RUNNING, SUCCEEDED, FAILED, CANCELED = StepStatus
+ACCEPTED, RUNNING, SUCCEEDED, FAILED, CANCELED = NavigationStatus
 
 # Official examples of the CdC
 CONTRACT_B = {

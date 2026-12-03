@@ -26,7 +26,7 @@ remplie avec des mocks.
 | Refus d'autorisation | Compte STANDARD : « Apporte un médicament de démonstration à la salle 204 » |
 | Stock épuisé | « Apporte des gants à la salle 204 » |
 | Lieu inconnu | « Apporte un kit de pansement à la salle 999 » |
-| Échec ou annulation de navigation | `bridge.script("STEP-01", StepStatus.FAILED)` |
+| Échec ou annulation de navigation | `bridge.script("STEP-01", NavigationStatus.FAILED)` |
 | Délai dépassé | `mock.reply_with(ServiceTimeout())` ou `bridge.fail_next_send(ServiceTimeout())` |
 | Réponse invalide | `mock.reply_with({...})` ou `mock.reply_with("texte")` |
 

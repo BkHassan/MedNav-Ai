@@ -8,6 +8,7 @@ une variable d'environnement : `mock`, ou vide (non connecté).
 | Parser LLM (Soufian) | `LLM_BACKEND` | `llm.py` : `parse` | `MockCommandParser` |
 | Service sémantique (Yahya) | `SEMANTIC_BACKEND` | `semantic.py` : `check`, `list_items` | `MockSemanticService` |
 | Planificateur (Soufian) | `PLANNER_BACKEND` | `planner.py` : `build_plan` | `MockMissionPlanner` |
+| Stock (Yahya) | `SEMANTIC_BACKEND` | `stock.py` : `reserve`, `release`, `commit` | `MockStockService` |
 | ROS Bridge (Mohammed) | `NAVIGATION_BACKEND` | `navigation.py` : `send_goal`, `get_goal` | `MockNavigationBridge` |
 
 **Les données des mocks sont fictives, coordonnées comprises.** Leurs libellés
@@ -53,6 +54,5 @@ Ce qui manque avant d'écrire chaque client :
 | ROS Bridge | Suivi d'un objectif, noms des champs de réponse, authentification de service, comportement en cas d'objectif répété |
 | Pose de la base | `contracts/locations.yaml` ; en attendant, `HOME` dans `mocks.py` |
 
-Les éléments marqués `PROVISIONAL` dans le code attendent ces accords. Les
-modifications de stock (contrat E) ne sont pas encore dans ces interfaces :
-leur propriétaire et leurs opérations restent à valider.
+Les éléments marqués `PROVISIONAL` dans le code attendent ces accords. Pour le
+stock (contrat E), voir [la frontière proposée](../../docs/stock-boundary.md).

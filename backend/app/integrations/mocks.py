@@ -142,6 +142,55 @@ class MockSemanticService(_Scripted):
         }
 
 
+class MockStockService:
+    """Reservations in memory, forgotten when the worker stops."""
+
+    def __init__(self):
+        self.free = {item_id: i["quantity"] - i["reserved"] for item_id, i in ITEMS.items()}
+        self.delivered: list[str] = []
+        self._reserved: dict[str, str] = {}
+        self._errors = deque()
+
+    def fail_next(self, *errors: ServiceError) -> None:
+        """With a ServiceTimeout, the change is made but the answer is lost."""
+        self._errors.extend(errors)
+
+    def reserve(self, mission_id: str, item_id: str) -> bool:
+        return self._call(self._reserve, mission_id, item_id)
+
+    def release(self, mission_id: str) -> None:
+        self._call(self._release, mission_id)
+
+    def commit(self, mission_id: str) -> None:
+        self._call(self._commit, mission_id)
+
+    def _call(self, change, *args):
+        error = self._errors.popleft() if self._errors else None
+        if error and not isinstance(error, ServiceTimeout):
+            raise error
+        result = change(*args)
+        if error:
+            raise error
+        return result
+
+    def _reserve(self, mission_id: str, item_id: str) -> bool:
+        if mission_id not in self._reserved:
+            if self.free.get(item_id, 0) < 1:
+                return False
+            self.free[item_id] -= 1
+            self._reserved[mission_id] = item_id
+        return True
+
+    def _release(self, mission_id: str) -> None:
+        item_id = self._reserved.pop(mission_id, None)
+        if item_id:
+            self.free[item_id] += 1
+
+    def _commit(self, mission_id: str) -> None:
+        if self._reserved.pop(mission_id, None):
+            self.delivered.append(mission_id)
+
+
 class MockMissionPlanner(_Scripted):
     """Same results as intelligence/planner.py; a test compares them."""
 

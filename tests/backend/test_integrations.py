@@ -301,10 +301,12 @@ def test_imposed_service_error_is_raised_once(error):
 
 def test_configuration_chooses_the_implementation():
     for name, choices in IMPLEMENTATIONS.items():
-        assert isinstance(build_service(name, {name: "mock"}), choices["mock"])
+        # One service owns the stock: it has no setting of its own.
+        setting = "semantic" if name == "stock" else name
+        assert isinstance(build_service(name, {setting: "mock"}), choices["mock"])
         assert build_service(name, {}) is None
-        with pytest.raises(ValueError, match=f"{name.upper()}_BACKEND"):
-            build_service(name, {name: "real"})
+        with pytest.raises(ValueError, match=f"{setting.upper()}_BACKEND"):
+            build_service(name, {setting: "real"})
 
 
 def test_production_refuses_mocks(monkeypatch):

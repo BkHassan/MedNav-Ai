@@ -12,15 +12,18 @@ IMPLEMENTATIONS = {
     "semantic": {"mock": mocks.MockSemanticService},
     "planner": {"mock": mocks.MockMissionPlanner},
     "navigation": {"mock": mocks.MockNavigationBridge},
+    # Follows SEMANTIC_BACKEND: the semantic service is the only stock owner.
+    "stock": {"mock": mocks.MockStockService},
 }
 
 
 def build_service(name: str, backends: Mapping[str, str]):
     """Return the configured implementation, or None if there is none."""
-    backend = backends.get(name)
+    setting = "semantic" if name == "stock" else name
+    backend = backends.get(setting)
     if not backend:
         return None
     if backend not in IMPLEMENTATIONS[name]:
         known = ", ".join(IMPLEMENTATIONS[name])
-        raise ValueError(f"{name.upper()}_BACKEND must be one of: {known}; not {backend!r}")
+        raise ValueError(f"{setting.upper()}_BACKEND must be one of: {known}; not {backend!r}")
     return IMPLEMENTATIONS[name][backend]()

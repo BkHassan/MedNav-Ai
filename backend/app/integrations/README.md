@@ -90,8 +90,8 @@ Ce qui manque avant d'écrire chaque client :
 
 | Client | À obtenir |
 |---|---|
-| Sémantique | Format de la requête, transport (HTTP ou Python), liste d'inventaire, codes `reason_code`, sens de `quantity` |
-| ROS Bridge | Suivi d'un objectif, noms des champs de réponse, authentification de service, comportement en cas d'objectif répété |
+| Sémantique | Le service lui-même : `service.py` n'existe pas encore. Voir [ce qui manque](../../docs/semantic-service.md) |
+| ROS Bridge | Le bridge lui-même : `robotics/` est vide. Voir [les points à décider](../../docs/ros-bridge.md) |
 | Pose de la base | `contracts/locations.yaml` ; en attendant, `HOME` dans `mocks.py` |
 
 Les éléments marqués `PROVISIONAL` dans le code attendent ces accords. Pour le

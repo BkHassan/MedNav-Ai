@@ -99,11 +99,11 @@ class Executor:
         if step.status == StepStatus.SUCCEEDED:
             transition(mission, next_status, ROS_BRIDGE)
         elif step.status in (StepStatus.FAILED, StepStatus.CANCELED):
-            transition(mission, failure, ROS_BRIDGE, f"NAVIGATION_{step.status}", step.step_id)
+            transition(mission, failure, ROS_BRIDGE, f"NAVIGATION_{step.status}", step_id=step.step_id)
         elif self.now() - step.started_at >= self.navigation_timeout:
             # navigation_status keeps the last state the bridge really gave.
             set_step_status(mission, step, StepStatus.FAILED, WORKER, self.now())
-            transition(mission, failure, WORKER, "NAVIGATION_TIMEOUT", step.step_id)
+            transition(mission, failure, WORKER, "NAVIGATION_TIMEOUT", step_id=step.step_id)
 
     def _update_goal(self, mission: Mission, step: MissionStep) -> None:
         if step.goal_id is None:

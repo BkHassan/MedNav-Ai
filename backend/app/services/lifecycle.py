@@ -72,6 +72,8 @@ def transition(
     source: str,
     reason: str | None = None,
     message: str | None = None,
+    *,
+    step_id: str | None = None,
 ) -> None:
     """Change the mission status and record who caused it and why."""
     # Read again under a row lock: another process may have moved the mission.
@@ -100,6 +102,7 @@ def transition(
             from_status=previous,
             to_status=status,
             reason_code=reason,
+            step_id=step_id,
             message=message,
         )
     )

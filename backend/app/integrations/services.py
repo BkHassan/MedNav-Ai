@@ -6,12 +6,13 @@ To connect a real client, add it next to "mock". See README.md in this folder.
 from collections.abc import Mapping
 
 from . import mocks
+from .intelligence import IntelligencePlanner, ollama_parser
 from .semantic import Location
 
 IMPLEMENTATIONS = {
-    "llm": {"mock": mocks.MockCommandParser},
+    "llm": {"mock": mocks.MockCommandParser, "ollama": ollama_parser},
     "semantic": {"mock": mocks.MockSemanticService},
-    "planner": {"mock": mocks.MockMissionPlanner},
+    "planner": {"mock": mocks.MockMissionPlanner, "intelligence": IntelligencePlanner},
     "navigation": {"mock": mocks.MockNavigationBridge},
     # Follows SEMANTIC_BACKEND: the semantic service is the only stock owner.
     "stock": {"mock": mocks.MockStockService},

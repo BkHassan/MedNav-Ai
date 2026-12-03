@@ -1,8 +1,6 @@
 """Contracts, mocks and their failure scenarios. No MySQL, network or delay."""
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
@@ -180,30 +178,6 @@ def test_plan_with_an_unverified_place_is_refused():
         planner.reply_with(bad)
         with pytest.raises(InvalidPayload, match="Plan"):
             planner.build_plan("MIS-0001", VERIFIED, HOME)
-
-
-def test_mock_planner_matches_soufians_planner(monkeypatch):
-    # His modules import each other by bare name, so the folder goes on the path.
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "intelligence"))
-    for name in ("schemas", "planner"):
-        monkeypatch.delitem(sys.modules, name, raising=False)
-    import planner
-    import schemas
-
-    semantic = MockSemanticService()
-    answers = [
-        VERIFIED,
-        semantic.check(Role.STANDARD, "gants", "salle 204"),
-        semantic.check(Role.STANDARD, "dossier de démonstration", "bureau médical"),
-    ]
-    for answer in answers:
-        real = planner.build_plan(
-            schemas.SemanticResponse(**answer.model_dump()),
-            schemas.Location(**HOME.model_dump()),
-            "MIS-0001",
-        )
-        mock = MockMissionPlanner().build_plan("MIS-0001", answer, HOME)
-        assert mock.model_dump() == real.model_dump(mode="json")
 
 
 # --- Contract D: ROS Bridge

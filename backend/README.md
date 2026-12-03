@@ -1,7 +1,8 @@
 # MedNav AI: backend Flask
 
 API REST du projet : authentification, missions et historique, et worker qui
-exécute les missions. Les services externes sont encore des mocks.
+exécute les missions. Le parser et le planificateur de Soufian peuvent être
+branchés ; les autres services externes sont encore des mocks.
 
 ## Installation
 
@@ -112,7 +113,8 @@ Limite connue : le nombre d'essais de connexion n'est pas limité.
 | `DATABASE_URL` | Connexion MySQL |
 | `FRONTEND_ORIGIN` | Seule origine autorisée par CORS, avec cookies |
 | `SESSION_HOURS` | Facultative : durée de session en heures (8 par défaut) |
-| `LLM_BACKEND`, `SEMANTIC_BACKEND`, `PLANNER_BACKEND`, `NAVIGATION_BACKEND` | `mock` ou vide ; voir [Services externes](app/integrations/README.md) |
+| `LLM_BACKEND`, `SEMANTIC_BACKEND`, `PLANNER_BACKEND`, `NAVIGATION_BACKEND` | `mock`, vide, ou `ollama` (LLM) et `intelligence` (planificateur) ; voir [Services externes](app/integrations/README.md) |
+| `LLM_MODEL` | Modèle Ollama, obligatoire avec `LLM_BACKEND=ollama` |
 | `TEST_DATABASE_URL` | Facultative : base MySQL des tests |
 
 En production, le cookie de session n'est envoyé qu'en HTTPS.

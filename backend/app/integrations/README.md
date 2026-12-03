@@ -1,7 +1,8 @@
 # Services externes et mocks
 
 Flask ne dépend que des interfaces de ce dossier. Chaque service est choisi par
-une variable d'environnement : `mock`, ou vide (non connecté).
+une variable d'environnement : `mock`, vide (non connecté) ou, pour le parser et
+le planificateur, le vrai code de Soufian.
 
 | Service | Variable | Interface | Mock |
 |---|---|---|---|
@@ -16,6 +17,47 @@ commencent par `[FICTIF]`, leurs objectifs de navigation par `MOCK-`, et la
 configuration `production` refuse tout mock. Ne jamais envoyer les poses du
 mock sémantique à un vrai ROS Bridge, et ne pas réutiliser une base MySQL
 remplie avec des mocks.
+
+## Parser et planificateur de Soufian
+
+`intelligence.py` appelle le code de `intelligence/` sans le modifier :
+
+```
+LLM_BACKEND=ollama
+LLM_MODEL=<modèle déjà téléchargé avec "ollama pull">
+PLANNER_BACKEND=intelligence
+```
+
+| Réponse du code de Soufian | Côté Flask |
+|---|---|
+| Commande comprise | Contrat B, sans `clarification_question` (absent du contrat) |
+| `needs_clarification`, ou JSON invalide deux fois | `REJECTED`, `NEEDS_CLARIFICATION` |
+| `intent: "unsupported"` (absent du contrat) | Traité comme une demande à clarifier |
+| Article ou destination de plus de 255 caractères | `FAILED`, `INVALID_RESPONSE` |
+| Délai dépassé (30 s par appel, deux appels au plus) | `FAILED`, `SERVICE_TIMEOUT` |
+| Ollama injoignable ou en erreur | `FAILED`, `SERVICE_UNAVAILABLE` |
+| Plan différent des lieux vérifiés | `FAILED`, `INVALID_RESPONSE` |
+
+Points à voir avec Soufian :
+
+1. `clarification_question` et `unsupported` : les ajouter au contrat B, ou les
+   retirer du parser ? En attendant, la question du LLM n'est pas affichée.
+2. `AnthropicClient` n'est pas proposé. Avec le SDK 2.16.0, `temperature`
+   provoque un `TypeError`, que `parse_command` prend pour un JSON invalide :
+   chaque commande devient « ambiguë ». De plus, `content[0].text` suppose que
+   le premier bloc est du texte, ce qui est faux si le modèle réfléchit d'abord.
+   Une fois corrigé, il s'ajoute dans `IMPLEMENTATIONS` (`services.py`).
+3. Les synonymes dépendent du LLM et du service sémantique : le code n'a pas de
+   table, et le prompt demande de recopier les mots de l'utilisatrice.
+4. `ParsedCommand` de `schemas.py` n'est pas strict : `"false"` y devient `false`.
+5. `README.md` et `requirements.txt` de `intelligence/` sont vides. Les exemples,
+   les tests et la comparaison de LLM (CdC §8.2) manquent.
+
+Essai avec un vrai LLM (12 commandes françaises, ignoré par défaut) :
+
+```powershell
+$env:TEST_LLM_MODEL = "<modèle>"; pytest tests/backend/test_intelligence.py
+```
 
 ## Scénarios disponibles avec les mocks
 
@@ -48,8 +90,6 @@ Ce qui manque avant d'écrire chaque client :
 
 | Client | À obtenir |
 |---|---|
-| LLM | Imports relatifs dans `intelligence/`. Accord sur `clarification_question` et `intent: "unsupported"`, absents du contrat B et donc refusés ici |
-| Planificateur | Mêmes imports. Sa sortie (`PlanResult`) doit entrer dans `contracts/` |
 | Sémantique | Format de la requête, transport (HTTP ou Python), liste d'inventaire, codes `reason_code`, sens de `quantity` |
 | ROS Bridge | Suivi d'un objectif, noms des champs de réponse, authentification de service, comportement en cas d'objectif répété |
 | Pose de la base | `contracts/locations.yaml` ; en attendant, `HOME` dans `mocks.py` |

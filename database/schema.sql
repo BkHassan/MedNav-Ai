@@ -30,6 +30,8 @@ CREATE TABLE missions (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   requested_by      INT UNSIGNED NOT NULL,
   command_text      TEXT         NOT NULL,
+  -- Optional, sent by React: the same key never creates a second mission
+  idempotency_key   VARCHAR(64)  CHARACTER SET ascii COLLATE ascii_bin NULL,
   status            ENUM('CREATED', 'INTERPRETING', 'VALIDATING', 'QUEUED',
                          'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                          'DELIVERING', 'RETURNING', 'COMPLETED',
@@ -49,7 +51,7 @@ CREATE TABLE missions (
   started_at        DATETIME(6)  NULL,
   finished_at       DATETIME(6)  NULL,
   PRIMARY KEY (id),
-  KEY ix_missions_requested_by (requested_by),
+  UNIQUE KEY uq_missions_idempotency (requested_by, idempotency_key),
   KEY ix_missions_queue (status, queued_at),
   CONSTRAINT fk_missions_requested_by FOREIGN KEY (requested_by) REFERENCES users (id)
 ) ENGINE = InnoDB;

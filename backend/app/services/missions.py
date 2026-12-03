@@ -2,19 +2,37 @@
 
 from flask_sqlalchemy.pagination import Pagination
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 
+from ..errors import ApiError
 from ..extensions import db
 from ..models import Mission, MissionEvent, MissionStatus, User
 
 
-def create_mission(author: User, command: str) -> Mission:
-    """Save a CREATED mission and its first event. The worker takes over from there."""
-    mission = Mission(author=author, command_text=command, status=MissionStatus.CREATED)
-    mission.events.append(MissionEvent(type="STATUS", to_status=MissionStatus.CREATED))
+def create_mission(author: User, command: str, key: str | None = None) -> tuple[Mission, bool]:
+    """Save a CREATED mission; the worker takes over from there.
+
+    With the same key, the same author gets the first mission back instead of a
+    second one. The boolean tells whether the mission is new.
+    """
+    author_id = author.id
+    mission = _same_request(author_id, key, command)
+    if mission:
+        return mission, False
+    created = MissionStatus.CREATED
+    mission = Mission(author=author, command_text=command, status=created, idempotency_key=key)
+    mission.events.append(MissionEvent(type="STATUS", to_status=created))
     db.session.add(mission)
-    db.session.commit()
-    return mission
+    try:
+        db.session.commit()
+    except IntegrityError:  # the same request arrived twice at once
+        db.session.rollback()
+        mission = _same_request(author_id, key, command)
+        if mission is None:
+            raise
+        return mission, False
+    return mission, True
 
 
 def list_missions(page: int = 1, per_page: int = 20) -> Pagination:
@@ -39,3 +57,14 @@ def get_mission(public_id: str) -> Mission | None:
     )
     # Only the canonical spelling is valid: not "1" nor "MIS-1".
     return mission if mission and mission.public_id == public_id else None
+
+
+def _same_request(author_id: int, key: str | None, command: str) -> Mission | None:
+    if key is None:
+        return None
+    mission = db.session.scalar(
+        select(Mission).where(Mission.requested_by == author_id, Mission.idempotency_key == key)
+    )
+    if mission and mission.command_text != command:
+        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "This key was used for another command.")
+    return mission

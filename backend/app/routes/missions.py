@@ -4,7 +4,7 @@ from flask import Blueprint, g
 
 from ..errors import ApiError
 from ..models import Mission, MissionEvent, MissionStep
-from ..schemas import MissionRequest, PageQuery, read_json, read_query
+from ..schemas import MissionRequest, PageQuery, read_idempotency_key, read_json, read_query
 from ..services import missions
 from .guards import login_required
 
@@ -14,12 +14,13 @@ bp = Blueprint("missions", __name__)
 @bp.post("")
 @login_required
 def create():
-    mission = missions.create_mission(g.user, read_json(MissionRequest).command)
+    command = read_json(MissionRequest).command
+    mission, is_new = missions.create_mission(g.user, command, read_idempotency_key())
     return {
         "mission_id": mission.public_id,
         "status": mission.status,
         "requested_by": mission.author.public_id,
-    }, 201
+    }, 201 if is_new else 200
 
 
 @bp.get("")

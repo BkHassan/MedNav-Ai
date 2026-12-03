@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, Text, event, false, true
+from sqlalchemy import Enum, ForeignKey, Text, UniqueConstraint, event, false, true
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
@@ -103,10 +103,12 @@ class UserSession(db.Model):
 
 class Mission(db.Model):
     __tablename__ = "missions"
+    __table_args__ = (UniqueConstraint("requested_by", "idempotency_key"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     requested_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     command_text: Mapped[str] = mapped_column(Text)
+    idempotency_key: Mapped[str | None]
     status: Mapped[MissionStatus] = mapped_column(
         Enum(MissionStatus), default=MissionStatus.CREATED
     )

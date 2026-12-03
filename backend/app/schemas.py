@@ -45,6 +45,13 @@ def read_json(model: type[P]) -> P:
     return _validate(model, request.get_json())
 
 
+def read_idempotency_key() -> str | None:
+    key = request.headers.get("Idempotency-Key")
+    if key is not None and not (1 <= len(key) <= 64 and key.isascii() and key.isprintable()):
+        raise ApiError(400, "VALIDATION_ERROR", "Idempotency-Key: 1 to 64 ASCII characters")
+    return key
+
+
 def read_query(model: type[P]) -> P:
     return _validate(model, request.args.to_dict())
 

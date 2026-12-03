@@ -62,7 +62,7 @@ Toutes les routes exigent une session, sauf `health`, `login` et `logout`.
 | `POST /api/auth/login` | `{"username", "password"}` ; ouvre la session et renvoie le compte |
 | `GET /api/auth/me` | `user_id`, `username`, `full_name`, `role` |
 | `POST /api/auth/logout` | 204 ; la session est supprimée côté serveur |
-| `POST /api/missions` | `{"command"}` (300 caractères maximum) ; 201 avec `mission_id`, `status`, `requested_by` |
+| `POST /api/missions` | `{"command"}` (300 caractères maximum) ; 201 avec `mission_id`, `status`, `requested_by`. Avec l'en-tête facultatif `Idempotency-Key`, une répétition renvoie la même mission (200) |
 | `GET /api/missions?page=1&per_page=20` | Historique commun, du plus récent au plus ancien (`per_page` : 100 maximum) |
 | `GET /api/missions/MIS-0001` | Détail : statut, étapes ordonnées, événements, dates |
 | `GET /api/inventory` | Stock en lecture seule ; 503 si `SEMANTIC_BACKEND` est vide. **Format provisoire**, à valider avec Yahya |

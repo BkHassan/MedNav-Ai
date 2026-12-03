@@ -5,7 +5,7 @@ from typing import Literal, Protocol
 from pydantic import Field, model_validator
 
 from ..models import Role
-from .base import Contract, Name
+from .base import Code, Contract, Name
 from .inventory import InventoryReader
 
 
@@ -17,7 +17,7 @@ class Pose(Contract):
 
 
 class Location(Pose):
-    zone_id: Name
+    zone_id: Code
 
     @property
     def pose(self) -> Pose:
@@ -31,7 +31,7 @@ class SemanticResponse(Contract):
     quantity: int = Field(ge=0)
     pickup: Location | None
     dropoff: Location | None
-    reason_code: Name | None
+    reason_code: Code | None
 
     @model_validator(mode="after")
     def _is_complete(self):

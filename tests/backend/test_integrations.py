@@ -137,6 +137,9 @@ def test_senior_nurse_is_allowed_restricted_items(item, place):
         {"dropoff": CONTRACT_C["dropoff"] | {"frame": "odom"}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": float("nan")}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": "8.0"}},
+        {"pickup": CONTRACT_C["pickup"] | {"zone_id": "z" * 65}},
+        {"item_id": "i" * 256},
+        {"allowed": False, "reason_code": "R" * 65},
         {"unexpected": 1},
     ],
 )
@@ -274,6 +277,8 @@ def test_unreachable_bridge_receives_nothing(bridge, goal):
         (NavigationGoal, CONTRACT_D | {"password": "x"}),
         (GoalState, {"goal_id": "G1", "status": "ARRIVED"}),
         (GoalState, {"status": "RUNNING"}),
+        (GoalState, {"goal_id": "", "status": "RUNNING"}),
+        (GoalState, {"goal_id": "G" * 65, "status": "RUNNING"}),
     ],
 )
 def test_malformed_goal_or_state_is_refused(model, body):

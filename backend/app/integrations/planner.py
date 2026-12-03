@@ -6,7 +6,7 @@ contracts yet.
 
 from typing import Literal, Protocol
 
-from .base import Contract, InvalidPayload, Name
+from .base import Code, Contract, InvalidPayload, Name
 from .semantic import Location, Pose, SemanticResponse
 
 StepType = Literal["NAVIGATE_PICKUP", "LOAD", "NAVIGATE_DROPOFF", "UNLOAD", "NAVIGATE_HOME"]
@@ -16,14 +16,14 @@ class PlanStep(Contract):
     step_id: Name
     order: int
     type: StepType
-    zone_id: Name
+    zone_id: Code
     target: Pose | None  # only for navigation steps
 
 
 class Plan(Contract):
     mission_id: Name
     status: Literal["PLANNED", "REJECTED"]
-    reason_code: Name | None
+    reason_code: Code | None
     steps: list[PlanStep]
 
 

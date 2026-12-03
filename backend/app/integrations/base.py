@@ -27,7 +27,9 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False, frozen=True)
 
 
-Name = Annotated[str, Field(min_length=1)]
+# Limits of the MySQL columns: a longer value could never be saved.
+Name = Annotated[str, Field(min_length=1, max_length=255)]
+Code = Annotated[str, Field(min_length=1, max_length=64)]
 C = TypeVar("C", bound=Contract)
 
 

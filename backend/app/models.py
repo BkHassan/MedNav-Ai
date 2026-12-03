@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, Text, event
+from sqlalchemy import Enum, ForeignKey, Text, event, false, true
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
@@ -72,7 +72,7 @@ class User(db.Model):
     full_name: Mapped[str]
     password_hash: Mapped[str]
     role: Mapped[Role] = mapped_column(Enum(Role))
-    active: Mapped[bool] = mapped_column(default=True)
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 
     missions: Mapped[list["Mission"]] = relationship(
@@ -116,7 +116,7 @@ class Mission(db.Model):
     item_id: Mapped[str | None]
     pickup_zone_id: Mapped[str | None]
     dropoff_zone_id: Mapped[str | None]
-    delivered: Mapped[bool] = mapped_column(default=False)
+    delivered: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     queued_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

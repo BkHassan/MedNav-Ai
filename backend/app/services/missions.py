@@ -44,7 +44,7 @@ def list_missions(page: int = 1, per_page: int = 20) -> Pagination:
 def get_mission(public_id: str) -> Mission | None:
     """Find "MIS-0001" with its author, ordered steps and events."""
     number = public_id.removeprefix("MIS-")
-    if not (number.isascii() and number.isdigit()):
+    if not (number.isascii() and number.isdigit() and len(number) <= 10):
         return None
     mission = db.session.scalar(
         select(Mission)

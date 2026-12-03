@@ -1,5 +1,6 @@
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -66,13 +67,31 @@ def session(mysql_app):
         _empty_tables()
 
 
+@pytest.fixture(scope="session")
+def database_app(request):
+    """MySQL if configured. Otherwise SQLite in memory, which checks the Python
+    logic but neither schema.sql nor MySQL's constraints and locks."""
+    if TEST_DATABASE_URL:
+        return request.getfixturevalue("mysql_app")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TEST_DATABASE_URL", "sqlite://")
+        app = create_app("testing")
+    with app.app_context():
+        db.create_all()
+        with db.engine.connect() as connection:
+            connection.connection.driver_connection.create_function(
+                "UTC_TIMESTAMP", 1, lambda _: f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S.%f}"
+            )
+    return app
+
+
 @pytest.fixture
-def api(mysql_app):
-    """The app on MySQL with the seed users. Each request gets its own context."""
-    with mysql_app.app_context(), db.engine.begin() as connection:
+def api(database_app):
+    """The app with the seed users. Each request gets its own context."""
+    with database_app.app_context(), db.engine.begin() as connection:
         _run_sql_file(connection, "seed.sql")
-    yield mysql_app
-    with mysql_app.app_context():
+    yield database_app
+    with database_app.app_context():
         _empty_tables()
 
 

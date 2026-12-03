@@ -102,6 +102,9 @@ Toutes les erreurs HTTP ont la même forme :
 pytest
 ```
 
+Sans MySQL, les tests de l'API et des missions utilisent SQLite en mémoire : ils
+vérifient la logique, pas `schema.sql` ni les verrous.
+
 Les tests de persistance ne s'exécutent que si `TEST_DATABASE_URL` est défini
 (dans l'environnement ou dans `.env`) ; sinon, pytest les ignore. Ils
 reconstruisent la base indiquée, dont le nom doit finir par `_test`.

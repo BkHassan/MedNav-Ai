@@ -1,4 +1,4 @@
-"""Mission endpoints on a real MySQL database."""
+"""Mission endpoints on MySQL, or SQLite without it."""
 
 from datetime import datetime, timedelta
 
@@ -12,9 +12,9 @@ COMMAND = {"command": "Apporte un kit de pansement a la salle 204"}
 def test_creation_returns_the_official_response(log_in):
     response = log_in("nora.majeure").post("/api/missions", json=COMMAND)
     assert response.status_code == 201
-    mission_id = response.json.pop("mission_id")
-    assert mission_id.startswith("MIS-")
-    assert response.json == {"status": "CREATED", "requested_by": "USR-004"}
+    body = response.json
+    assert body.pop("mission_id").startswith("MIS-")
+    assert body == {"status": "CREATED", "requested_by": "USR-004"}
 
 
 def test_detail_of_a_new_mission(log_in):

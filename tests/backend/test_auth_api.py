@@ -1,4 +1,4 @@
-"""Login, session and logout on a real MySQL database."""
+"""Login, session and logout on MySQL, or SQLite without it."""
 
 from datetime import timedelta
 

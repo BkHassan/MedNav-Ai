@@ -54,12 +54,24 @@ export const REASONS = {
 }
 
 export const statusOf = (status) => MISSION_STATUSES[status] ?? { label: status, tone: 'neutral' }
+
+/** The day table shows four simple outcomes; the exact CdC status stays on the mission page. */
+export function outcomeOf(status) {
+  if (status === 'COMPLETED') return { label: 'Validée', tone: 'success' }
+  if (status === 'REJECTED') return { label: 'Refusée', tone: 'warning' }
+  if (status === 'FAILED' || status === 'INTERRUPTED') return { label: 'Échec', tone: 'danger' }
+  return MISSION_STATUSES[status] ? { label: 'En cours', tone: 'progress' } : statusOf(status)
+}
 export const reasonOf = (code) => (code ? (REASONS[code] ?? code) : null)
 export const zoneOf = (zoneId) => zoneId?.replaceAll('_', ' ') ?? '—'
 
 const dateTime = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 const time = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'medium' })
+const hour = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' })
+const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Dates arrive in UTC and are shown in the phone's time zone. */
 export const formatDateTime = (iso) => (iso ? dateTime.format(new Date(iso)) : '—')
 export const formatTime = (iso) => (iso ? time.format(new Date(iso)) : '—')
+export const formatHour = (iso) => (iso ? hour.format(new Date(iso)) : '—')
+export const formatDay = (date) => longDay.format(date)

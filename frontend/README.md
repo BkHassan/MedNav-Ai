@@ -6,7 +6,7 @@ Il ne parle qu'à Flask, selon le [contrat A](../contracts/contract-a/README.md)
 | Page | Adresse | Rôle (CdC §8.1) |
 |---|---|---|
 | Connexion | `/connexion` | Point 1 : connexion, session conservée, rôle affiché |
-| Nouvelle demande | `/` | Point 2 : zone de texte, envoi, mes dernières demandes |
+| Tableau de bord | `/` | Point 2 : zone de texte, envoi ; tableau des demandes du jour de toutes les infirmières (n°, infirmière, demande, heure, statut), la plus récente en haut, mis à jour toutes les 5 secondes ; jours précédents au choix |
 | Suivi d'une mission | `/missions/MIS-0001` | Point 2 : progression des étapes, notification de succès, de refus ou d'échec, journal |
 | Historique commun | `/historique` | Point 3 : auteur, article, destination, statut, date, recherche et filtres |
 
@@ -64,6 +64,8 @@ réponses du contrat A et vérifient notamment :
 - le suivi jusqu'à l'état final, puis l'arrêt des interrogations (F-05) ;
 - un refus motivé sans déplacement (T-02) et un retour impossible présenté comme
   un incident, jamais comme une réussite (T-10) ;
+- le tableau du jour : nouvelle demande en haut, jours précédents, mise à jour
+  automatique seulement pour aujourd'hui ;
 - les filtres de l'historique, conservés dans l'adresse ;
 - un libellé français pour chaque code du contrat A.
 
@@ -75,7 +77,11 @@ réponses du contrat A et vérifient notamment :
   `is_final`. Le CdC exclut les notifications push en V1 (§2.1).
 - **Codes inconnus** : un statut ou un `reason_code` absent de `src/labels.js`
   s'affiche tel quel, sans être masqué. La liste commune des codes est provisoire.
-- **Dates** : reçues en UTC, affichées à l'heure du téléphone.
+- **Dates** : reçues en UTC, affichées à l'heure du téléphone. Le tableau du
+  jour demande à Flask les missions entre deux minuits locaux : à minuit, il
+  repart de zéro, sans rien effacer dans MySQL.
+- **Statut simple** dans le tableau du jour : Validée, Refusée, Échec ou En
+  cours. Le statut exact du CdC (§6.3) reste sur la page de la mission.
 
 ## Captures
 
@@ -85,7 +91,7 @@ puis sur un ordinateur : [`docs/captures/`](docs/captures).
 | Capture | Contenu |
 |---|---|
 | `01-connexion.png` | Connexion |
-| `02-nouvelle-demande.png` | Saisie d'une commande |
+| `02-nouvelle-demande.png` | Tableau de bord : saisie d'une commande et tableau des demandes du jour (sur MySQL) |
 | `03-suivi-en-cours.png` | Mission en cours d'analyse |
 | `04-suivi-termine.png` | Livraison terminée, étapes et retour à la base |
 | `05-refus-motive.png` | Médicament refusé à une infirmière standard (T-02) |

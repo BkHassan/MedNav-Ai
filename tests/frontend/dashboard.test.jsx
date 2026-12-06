@@ -1,11 +1,19 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
-import { detail, failure, offline, reply, renderApp, summary } from './server.jsx'
+import { expect, test, vi } from 'vitest'
+import { failure, offline, reply, renderApp, summary } from './server.jsx'
 
 const COMMAND = 'Apporte un kit de pansement à la salle 204'
-const EMPTY = reply(200, { items: [], page: 1, per_page: 5, total: 0, pages: 0 })
+const POLL_MS = 5000
 const CREATED = reply(201, { mission_id: 'MIS-0007', status: 'CREATED', requested_by: 'USR-001' })
+const page = (items) => reply(200, { items, page: 1, per_page: 100, total: items.length, pages: items.length ? 1 : 0 })
+const EMPTY = page([])
+
+/** Local midnight of today plus `days`, as the API receives it. */
+function midnight(days = 0) {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days).toISOString()
+}
 
 async function send(user, text = COMMAND) {
   const box = await screen.findByLabelText(/Que doit livrer/)
@@ -14,15 +22,20 @@ async function send(user, text = COMMAND) {
   await user.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
 }
 
-test('sending a command opens the tracking of the new mission', async () => {
+const rows = async () => within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+
+test('a sent request appears at the top of the day table, without leaving the page', async () => {
   const user = userEvent.setup()
+  const mine = summary({ mission_id: 'MIS-0007', command: COMMAND })
   const { server } = renderApp('/', {
-    'GET /api/missions': EMPTY,
+    'GET /api/missions': [page([summary({ mission_id: 'MIS-0006' })]), page([mine, summary({ mission_id: 'MIS-0006' })])],
     'POST /api/missions': CREATED,
-    'GET /api/missions/MIS-0007': reply(200, detail({ mission_id: 'MIS-0007', command: COMMAND })),
   })
+  await rows()
   await send(user, `  ${COMMAND}  `)
-  expect(await screen.findByRole('heading', { name: 'Mission MIS-0007' })).toBeInTheDocument()
+  expect(await screen.findByRole('status')).toHaveTextContent('Demande MIS-0007 envoyée')
+  expect(screen.getByLabelText(/Que doit livrer/)).toHaveValue('')
+  await vi.waitFor(async () => expect((await rows())[0]).toHaveTextContent('MIS-0007'))
   const [request] = server.sent('POST /api/missions')
   expect(request.body).toEqual({ command: COMMAND })
   expect(request.headers['Idempotency-Key']).toMatch(/^[0-9a-f]{32}$/)
@@ -30,15 +43,11 @@ test('sending a command opens the tracking of the new mission', async () => {
 
 test('sending again after a network error reuses the key, so no second mission', async () => {
   const user = userEvent.setup()
-  const { server } = renderApp('/', {
-    'GET /api/missions': EMPTY,
-    'POST /api/missions': [offline, CREATED],
-    'GET /api/missions/MIS-0007': reply(200, detail({ mission_id: 'MIS-0007' })),
-  })
+  const { server } = renderApp('/', { 'GET /api/missions': EMPTY, 'POST /api/missions': [offline, CREATED] })
   await send(user)
   expect(await screen.findByRole('alert')).toHaveTextContent('elle ne sera pas créée deux fois')
   await user.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
-  await screen.findByRole('heading', { name: 'Mission MIS-0007' })
+  expect(await screen.findByRole('status')).toHaveTextContent('MIS-0007')
   const [first, second] = server.sent('POST /api/missions')
   expect(second.headers['Idempotency-Key']).toBe(first.headers['Idempotency-Key'])
 })
@@ -67,18 +76,63 @@ test('a refused body is explained', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('vide ou trop longue')
 })
 
-test('the dashboard lists my own latest requests with their status', async () => {
+test('the table shows number, nurse, request, time and a simple status for every nurse of the day', async () => {
   const { server } = renderApp('/', {
-    'GET /api/missions': reply(200, {
-      items: [summary({ mission_id: 'MIS-0003', status: 'QUEUED' }), summary({ status: 'COMPLETED', is_final: true })],
-      page: 1,
-      per_page: 5,
-      total: 2,
-      pages: 1,
-    }),
+    'GET /api/missions': page([
+      summary({ mission_id: 'MIS-0004', author_name: 'Sara Démo', status: 'TO_DESTINATION' }),
+      summary({ mission_id: 'MIS-0003', status: 'FAILED', is_final: true }),
+      summary({ mission_id: 'MIS-0002', status: 'REJECTED', is_final: true, command: 'Apporte un médicament' }),
+      summary({ mission_id: 'MIS-0001', status: 'COMPLETED', is_final: true }),
+    ]),
   })
-  const list = await screen.findByRole('list')
-  expect(within(list).getAllByRole('link')).toHaveLength(2)
-  expect(within(list).getByText("En file d'attente")).toBeInTheDocument()
-  expect(server.sent('GET /api/missions')[0].query).toEqual({ requested_by: 'USR-001', per_page: '5' })
+  const [first, second, third, fourth] = await rows()
+  expect(within(first).getByRole('link', { name: 'MIS-0004' })).toHaveAttribute('href', '/missions/MIS-0004')
+  expect(first).toHaveTextContent('Sara Démo')
+  expect(first).toHaveTextContent('En cours')
+  expect(second).toHaveTextContent('Échec')
+  expect(third).toHaveTextContent('Apporte un médicament')
+  expect(third).toHaveTextContent('Refusée')
+  expect(fourth).toHaveTextContent('Validée')
+  expect(screen.getByRole('heading', { name: 'Demandes d’aujourd’hui' })).toBeInTheDocument()
+  expect(server.sent('GET /api/missions')[0].query).toEqual({
+    since: midnight(0),
+    until: midnight(1),
+    page: '1',
+    per_page: '100',
+  })
+})
+
+test('earlier days can be opened, and the table of today comes back', async () => {
+  const user = userEvent.setup()
+  const { server } = renderApp('/', { 'GET /api/missions': EMPTY })
+  expect(await screen.findByText('Aucune demande ce jour-là.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Jour suivant/ })).toBeDisabled()
+
+  await user.click(screen.getByRole('button', { name: /Jour précédent/ }))
+  expect(await screen.findByRole('heading', { name: 'Demandes d’hier' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Jour précédent/ }))
+  await screen.findByRole('heading', { name: 'Demandes du jour' })
+  const last = server.sent('GET /api/missions').at(-1).query
+  expect([last.since, last.until]).toEqual([midnight(-2), midnight(-1)])
+
+  await user.click(screen.getByRole('button', { name: /Jour suivant/ }))
+  await user.click(screen.getByRole('button', { name: /Jour suivant/ }))
+  expect(await screen.findByRole('heading', { name: 'Demandes d’aujourd’hui' })).toBeInTheDocument()
+})
+
+test('only the table of today refreshes itself', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const { server } = renderApp('/', { 'GET /api/missions': EMPTY })
+  await screen.findByText('Aucune demande ce jour-là.')
+  const count = () => server.sent('GET /api/missions').length
+  const before = count()
+  await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+  expect(count()).toBe(before + 1)
+
+  await user.click(screen.getByRole('button', { name: /Jour précédent/ }))
+  await screen.findByRole('heading', { name: 'Demandes d’hier' })
+  const yesterday = count()
+  await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3))
+  expect(count()).toBe(yesterday)
 })

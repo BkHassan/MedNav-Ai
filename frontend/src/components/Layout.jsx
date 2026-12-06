@@ -21,7 +21,7 @@ export default function Layout() {
         </div>
         <nav aria-label="Navigation principale" className="tabs">
           <NavLink to="/" end className="tab">
-            Nouvelle demande
+            Tableau de bord
           </NavLink>
           <NavLink to="/historique" className="tab">
             Historique

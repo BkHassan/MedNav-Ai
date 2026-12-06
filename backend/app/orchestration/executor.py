@@ -87,14 +87,8 @@ class Executor:
         except ServiceError as error:
             record_service_error(mission, ROS_BRIDGE, error, step.step_id)
             logger.warning(
-                "navigation call failed, will retry",
-                extra={
-                    "context": {
-                        "mission_id": mission.public_id,
-                        "step_id": step.step_id,
-                        "error": repr(error),
-                    }
-                },
+                "%s step %s: navigation call failed, will retry: %r",
+                mission.public_id, step.step_id, error,
             )
         if step.status == StepStatus.SUCCEEDED:
             transition(mission, next_status, ROS_BRIDGE)

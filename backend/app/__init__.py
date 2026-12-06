@@ -1,3 +1,5 @@
+import logging
+
 from flask import Flask
 
 from .config import load_config
@@ -5,7 +7,6 @@ from .errors import register_error_handlers
 from .extensions import cors, db
 from .integrations.inventory import InventoryNotConnected, InventoryReader
 from .integrations.services import build_service
-from .logging import configure_logging
 from .routes import register_routes
 
 
@@ -14,7 +15,7 @@ def create_app(env: str | None = None, inventory: InventoryReader | None = None)
     app = Flask(__name__)
     app.config.from_object(load_config(env))
 
-    configure_logging(app)
+    logging.basicConfig(level=app.config["LOG_LEVEL"])
     db.init_app(app)
     cors.init_app(
         app,

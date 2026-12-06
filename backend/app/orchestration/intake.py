@@ -118,11 +118,7 @@ class Intake:
 
     def _fail(self, mission: Mission, reason: str, error: Exception) -> None:
         db.session.rollback()
-        logger.error(
-            "intake failed",
-            exc_info=error,
-            extra={"context": {"mission_id": mission.public_id, "reason_code": reason}},
-        )
+        logger.error("%s: intake failed (%s)", mission.public_id, reason, exc_info=error)
         source = getattr(error, "source", WORKER)
         if isinstance(error, ServiceError):
             record_service_error(mission, source, error)

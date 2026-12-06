@@ -134,15 +134,8 @@ def record_navigation(
         return False
     if step.finished_at or (known and NAVIGATION_ORDER[status] < NAVIGATION_ORDER[known]):
         logger.warning(
-            "late navigation state ignored",
-            extra={
-                "context": {
-                    "mission_id": mission.public_id,
-                    "step_id": step.step_id,
-                    "known": known,
-                    "received": status,
-                }
-            },
+            "%s step %s: late navigation state %s ignored (known: %s)",
+            mission.public_id, step.step_id, status, known,
         )
         return False
     step.navigation_status = status

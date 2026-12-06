@@ -47,9 +47,6 @@ def settle_stock(stock: StockService) -> None:
                 add_event(mission, STOCK_RELEASED, STOCK)
             db.session.commit()
         except ServiceError as error:
-            logger.warning(
-                "stock not settled, will retry",
-                extra={"context": {"mission_id": mission.public_id, "error": repr(error)}},
-            )
+            logger.warning("%s: stock not settled, will retry: %r", mission.public_id, error)
             record_service_error(mission, STOCK, error)
             db.session.commit()

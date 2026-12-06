@@ -42,10 +42,10 @@ Vérification sur MySQL 8, le 6 décembre 2026 :
 - `pytest` avec `TEST_DATABASE_URL` : 313 réussis, 0 échec. Les 24 tests ignorés
   exigent les vrais services ou un vrai LLM (recette commune, §11.2).
 - Parcours manuel : `amina.standard` envoie « Apporte un kit de pansement à la
-  salle 204 » ; la mission `MIS-0001` passe à `COMPLETED` en 14 secondes et
+  salle 204 » ; la mission `MIS-0001` passe à `COMPLETED` en 13 secondes et
   apparaît dans l'historique.
 - Dans la base `mednav` : la mission, avec `requested_by` = `amina.standard` et
-  `delivered` = 1, et 31 événements dans `mission_events`. Les 9 statuts vont de
+  `delivered` = 1, et 30 événements dans `mission_events`. Les 10 statuts vont de
   `CREATED` à `COMPLETED`, avec un seul `STOCK_COMMITTED`.
 
 Commandes de vérification : [backend](../README.md#tests) et

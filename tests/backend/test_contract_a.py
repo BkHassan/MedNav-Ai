@@ -36,6 +36,7 @@ def test_the_request_examples_of_the_cdc_are_valid():
     check(KIT, "MissionRequest")
     check({"username": "amina.standard", "password": "x"}, "LoginRequest")
     check({"page": 2, "q": "pansement", "status": "QUEUED", "requested_by": "USR-004"}, "HistoryQuery")
+    check({"since": "2026-12-05T23:00:00.000Z", "until": "2026-12-06T23:00:00+00:00"}, "HistoryQuery")
 
 
 @pytest.mark.parametrize(
@@ -46,6 +47,7 @@ def test_the_request_examples_of_the_cdc_are_valid():
         ({"username": "a", "password": "b", "role": "MAJEURE"}, "LoginRequest"),
         ({"status": "DONE"}, "HistoryQuery"),
         ({"requested_by": "USR-4"}, "HistoryQuery"),
+        ({"since": "2026-12-06T00:00:00"}, "HistoryQuery"),
     ],
 )
 def test_the_schema_refuses_what_flask_refuses(body, definition):

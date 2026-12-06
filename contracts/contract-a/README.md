@@ -47,6 +47,7 @@ Toutes les routes exigent une session, sauf `login` et `logout`.
 | `q` | Texte cherché dans la commande, l'article, la destination et le nom de l'auteur ; 100 caractères au plus. `%` et `_` sont cherchés tels quels |
 | `status` | Un des 13 statuts du CdC §6.3 |
 | `requested_by` | Missions d'une seule personne, par exemple `USR-004` |
+| `since`, `until` | Missions créées à partir de `since` et avant `until`, avec fuseau (`Z` ou `+01:00`). React envoie les bornes de la journée locale : c'est le tableau du jour |
 
 Les filtres se combinent. Un paramètre inconnu ou une valeur invalide donne 400.
 
@@ -91,6 +92,7 @@ Les autres codes viennent de HTTP lui-même, par exemple `METHOD_NOT_ALLOWED` (4
 | Champs de `MissionSummary` et de `MissionDetail` | Historique « qui / quoi / quand / résultat » (F-03, F-04) ; progression des étapes et notifications (§8.1, point 2) |
 | `is_final`, `delivered`, `current_step_id` | Fin de suivi sans liste de statuts codée dans React ; livraison distincte du retour (§6.3) |
 | `q`, `status`, `requested_by` | Recherche et filtres simples de l'historique (§8.1, point 3) |
+| `since`, `until` | Filtre par jour : tableau des demandes du jour et des jours précédents (§8.1, points 2 et 3) |
 
 ## Points provisoires
 

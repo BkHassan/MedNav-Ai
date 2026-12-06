@@ -34,6 +34,8 @@ def history():
         search=query.q,
         status=query.status,
         author_id=query.requested_by,
+        since=query.since,
+        until=query.until,
     )
     return {
         "items": [_summary(mission) for mission in page.items],

@@ -11,6 +11,11 @@
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?\\+00:00$"
     },
+    "DateTimeParam": {
+      "description": "Paramètre d'URL : ISO 8601 avec fuseau (Z ou +01:00), par exemple 2026-12-05T23:00:00.000Z.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
     "Role": { "enum": ["STANDARD", "MAJEURE"] },
     "MissionStatus": {
       "description": "CdC §6.3.",
@@ -81,7 +86,9 @@
         "per_page": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
         "q": { "type": "string", "minLength": 1, "maxLength": 100 },
         "status": { "$ref": "#/$defs/MissionStatus" },
-        "requested_by": { "$ref": "#/$defs/UserId" }
+        "requested_by": { "$ref": "#/$defs/UserId" },
+        "since": { "$ref": "#/$defs/DateTimeParam" },
+        "until": { "$ref": "#/$defs/DateTimeParam" }
       },
       "additionalProperties": false
     },

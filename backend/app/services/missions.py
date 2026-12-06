@@ -1,5 +1,7 @@
 """Missions: creation and the history shared by all accounts."""
 
+from datetime import datetime
+
 from flask_sqlalchemy.pagination import Pagination
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -44,6 +46,8 @@ def list_missions(
     search: str | None = None,
     status: MissionStatus | None = None,
     author_id: int | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
 ) -> Pagination:
     """Every account's missions, newest first, with their authors.
 
@@ -60,6 +64,10 @@ def list_missions(
         query = query.where(Mission.status == status)
     if author_id is not None:
         query = query.where(Mission.requested_by == author_id)
+    if since is not None:
+        query = query.where(Mission.created_at >= since)
+    if until is not None:
+        query = query.where(Mission.created_at < until)
     if search:
         searched = (
             Mission.command_text,

@@ -3,7 +3,16 @@
 from typing import Annotated, TypeVar
 
 from flask import request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from .errors import ApiError
 from .models import MissionStatus
@@ -51,6 +60,15 @@ class HistoryQuery(Payload):
     status: MissionStatus | None = None
     # The user's key once validated, e.g. 4 for "USR-004".
     requested_by: Annotated[str, Field(pattern=r"^USR-\d{3,10}$"), AfterValidator(_user_key)] | None = None
+    # Created in [since, until): React sends the bounds of the nurse's local day.
+    since: AwareDatetime | None = None
+    until: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _period(self):
+        if self.since and self.until and self.until <= self.since:
+            raise ValueError("until must be after since")
+        return self
 
 
 P = TypeVar("P", bound=Payload)

@@ -1,6 +1,6 @@
 """Mission endpoints on MySQL, or SQLite without it."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.extensions import db
 from app.models import MissionStatus, MissionStep
@@ -101,3 +101,21 @@ def test_history_filters_by_status_and_author_and_combines_them(api, log_in):
     assert found("status=CREATED&requested_by=USR-001") == ([ids[0]], 1)
     assert found("status=CREATED&requested_by=USR-003&q=pansement") == ([ids[1]], 1)
     assert found("requested_by=USR-999") == ([], 0)
+
+
+def test_history_of_one_day_uses_the_bounds_sent_by_react(api, log_in):
+    browser = log_in()
+    ids = [browser.post("/api/missions", json=COMMAND).json["mission_id"] for _ in range(3)]
+    day = datetime(2026, 12, 5, 23, 0, tzinfo=timezone.utc)  # midnight in Casablanca (UTC+1)
+    with api.app_context():
+        for mission_id, created in zip(ids, [day - timedelta(seconds=1), day, day + timedelta(hours=23)]):
+            get_mission(mission_id).created_at = created
+        db.session.commit()
+
+    def found(query):
+        return [m["mission_id"] for m in browser.get(f"/api/missions?{query}").json["items"]]
+
+    since, until = "2026-12-05T23:00:00.000Z", "2026-12-06T23:00:00%2B00:00"
+    assert found(f"since={since}&until={until}") == [ids[2], ids[1]]  # newest first
+    assert found(f"until={since}") == [ids[0]]
+    assert found(f"since={until}") == []

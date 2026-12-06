@@ -90,6 +90,8 @@ def test_invalid_command_is_refused(client, signed_in, monkeypatch, body):
         "page=0", "page=-1", "page=abc", "page=9999999999", "per_page=0", "per_page=101", "x=1",
         "q=", "q=%20%20", f"q={'k' * 101}", "status=DONE", "status=completed",
         "requested_by=4", "requested_by=USR-4", "requested_by=USR-0004", "requested_by=usr-004",
+        "since=yesterday", "since=2026-12-06T00:00:00", "until=2026-12-06",
+        "since=2026-12-06T00:00:00Z&until=2026-12-05T00:00:00Z",
     ],
 )
 def test_invalid_history_query_is_refused(client, signed_in, query):

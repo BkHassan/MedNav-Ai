@@ -61,6 +61,9 @@ statut `CREATED` :
 python backend/worker.py
 ```
 
+L'interface des infirmières se lance ensuite depuis `frontend/` : voir
+[frontend/README.md](../frontend/README.md).
+
 ## Missions
 
 - **Préparation** (`app/orchestration/intake.py`) : LLM, service sémantique,
@@ -106,6 +109,42 @@ Une modification dont l'en-tête `Origin` n'est pas `FRONTEND_ORIGIN` est refus�
 
 Limite connue : le nombre d'essais de connexion n'est pas limité.
 
+## Exemples de sortie
+
+Relevés avec les mocks. Création d'une mission (`POST /api/missions`, 201) :
+
+```json
+{"mission_id": "MIS-0001", "requested_by": "USR-001", "status": "CREATED"}
+```
+
+Même requête avec le même `Idempotency-Key` : même corps, code 200, aucune
+deuxième mission.
+
+Détail une fois la mission finie (`GET /api/missions/MIS-0001`, extrait) :
+
+```json
+{
+  "mission_id": "MIS-0001",
+  "status": "COMPLETED",
+  "is_final": true,
+  "delivered": true,
+  "reason_code": null,
+  "item_id": "kit_pansement",
+  "dropoff_zone_id": "salle_204",
+  "steps": [
+    {"step_id": "STEP-01", "type": "NAVIGATE_PICKUP", "zone_id": "stock", "status": "SUCCEEDED"},
+    {"step_id": "STEP-05", "type": "NAVIGATE_HOME", "zone_id": "base_robot", "status": "SUCCEEDED"}
+  ]
+}
+```
+
+Médicament demandé par une infirmière standard : `"status": "REJECTED"`,
+`"reason_code": "NOT_ALLOWED"`, `"steps": []`. Requête venue d'une autre origine :
+
+```json
+{"error": {"code": "FORBIDDEN_ORIGIN", "message": "Request sent from an unknown origin."}}
+```
+
 ## Configuration
 
 | Variable | Rôle |
@@ -141,3 +180,6 @@ vérifient la logique, pas `schema.sql` ni les verrous.
 Les tests de persistance ne s'exécutent que si `TEST_DATABASE_URL` est défini
 (dans l'environnement ou dans `.env`) ; sinon, pytest les ignore. Ils
 reconstruisent la base indiquée, dont le nom doit finir par `_test`.
+
+`tests/backend/test_contract_a.py` compare chaque réponse de l'API au schéma
+[`contracts/contract-a/schema.json`](../contracts/contract-a/schema.json).

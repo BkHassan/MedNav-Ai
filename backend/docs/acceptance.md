@@ -60,7 +60,7 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 |---|---|---|---|
 | 1 | Authentification et session (F-01) | Au (7 tests), G `test_every_route_is_private_unless_listed` | Logique ; stockage MySQL non vérifié |
 | 2 | STANDARD / MAJEURE côté serveur (F-02) | O `test_refusal_…`, `test_senior_nurse_…` ; Au `test_account_changes_apply_to_open_sessions` | Logique ; la politique réelle dépend du service de Yahya (bloqué) |
-| 3 | Création et historique commun paginé (F-03, F-04) | M, P `test_history_is_shared_paginated_and_newest_first` | Logique ; MySQL non vérifié. Recherche et filtres absents (D-04) |
+| 3 | Création et historique commun paginé (F-03, F-04) | M, P `test_history_is_shared_paginated_and_newest_first` | Logique ; MySQL non vérifié. Recherche et filtres : M `test_history_search_…`, `test_history_filters_…` (D-04 corrigé) |
 | 4 | Auteur et horodatage UTC | P `test_mission_is_persisted_with_author_and_utc_timestamp`, Au | MySQL |
 | 5 | Validation LLM et ambiguïté (F-06) | I (contrat B), In (36 tests) | Logique ; vrai LLM non essayé |
 | 6 | Permissions et stock sémantiques | I (contrat C) | Bloqué : `service.py` absent ([semantic-service.md](semantic-service.md)) |
@@ -73,7 +73,7 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 | 13 | Échec, interruption, délai (F-09) | O `test_navigation_failure_…`, `test_navigation_without_result_ends_in_timeout` | Logique |
 | 14 | Journal et historique cohérents | L, O `test_events_name_who_caused_them`, P `test_events_are_append_only` | Logique ; ajout seul MySQL non vérifié |
 | 15 | Erreurs et contrat A | Ap, G, M `test_creation_returns_the_official_response` | Logique |
-| — | Notification fin ou échec (F-05) | `is_final` dans l'API | Côté React (non revu) |
+| — | Notification fin ou échec (F-05) | `is_final` dans l'API ; `tests/frontend/mission.test.jsx` | Logique (React avec Flask simulé) |
 
 ## 3. Défauts
 
@@ -82,7 +82,7 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 | D-01 | Moyenne | Après un échec ou un délai de navigation, l'événement d'incident mettait l'étape dans `message` au lieu de `step_id` | **Corrigé** (`transition(..., step_id=)`) ; détecté par T-10 |
 | D-02 | Bloquante | La pose de la base est fictive : `build_home` refuse tout service sémantique réel, donc le worker ne peut pas démarrer en réel | Ouvert : attend `contracts/locations.yaml` (Nizar, Yahya, Mohammed) |
 | D-03 | Bloquante | Pas de client réel pour le service sémantique, le stock et le ROS Bridge : la production refuse les mocks | Ouvert : services absents du dépôt |
-| D-04 | Moyenne | Historique sans recherche ni filtres côté API (CdC §8.1, point 3) : avec la pagination, React ne peut pas filtrer tout l'historique | Ouvert : contrat A à compléter |
+| D-04 | Moyenne | Historique sans recherche ni filtres côté API (CdC §8.1, point 3) : avec la pagination, React ne peut pas filtrer tout l'historique | **Corrigé** : `q`, `status`, `requested_by` (contrat A 1.1) |
 | D-05 | Moyenne | `AnthropicClient` de Soufian inutilisable (voir [README des intégrations](../app/integrations/README.md)) | Ouvert : Soufian |
 | D-06 | Faible | Les codes `reason_code` et les opérations de stock sont provisoires | Ouvert : équipe |
 

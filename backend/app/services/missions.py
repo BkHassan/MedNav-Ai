@@ -1,9 +1,9 @@
 """Missions: creation and the history shared by all accounts."""
 
 from flask_sqlalchemy.pagination import Pagination
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import contains_eager, joinedload, selectinload
 
 from ..errors import ApiError
 from ..extensions import db
@@ -37,9 +37,39 @@ def create_mission(author: User, command: str, key: str | None = None) -> tuple[
     return mission, True
 
 
-def list_missions(page: int = 1, per_page: int = 20) -> Pagination:
-    """Every account's missions, newest first, with their authors."""
-    query = select(Mission).options(joinedload(Mission.author)).order_by(Mission.id.desc())
+def list_missions(
+    page: int = 1,
+    per_page: int = 20,
+    *,
+    search: str | None = None,
+    status: MissionStatus | None = None,
+    author_id: int | None = None,
+) -> Pagination:
+    """Every account's missions, newest first, with their authors.
+
+    search looks for the text in the command, the item, the destination and
+    the author's name; % and _ are taken literally.
+    """
+    query = (
+        select(Mission)
+        .join(Mission.author)
+        .options(contains_eager(Mission.author))
+        .order_by(Mission.id.desc())
+    )
+    if status is not None:
+        query = query.where(Mission.status == status)
+    if author_id is not None:
+        query = query.where(Mission.requested_by == author_id)
+    if search:
+        searched = (
+            Mission.command_text,
+            Mission.item_query,
+            Mission.item_id,
+            Mission.destination_query,
+            Mission.dropoff_zone_id,
+            User.full_name,
+        )
+        query = query.where(or_(*(column.contains(search, autoescape=True) for column in searched)))
     return db.paginate(query, page=page, per_page=per_page, max_per_page=100, error_out=False)
 
 

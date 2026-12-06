@@ -4,7 +4,7 @@ from flask import Blueprint, g
 
 from ..errors import ApiError
 from ..models import Mission, MissionEvent, MissionStep
-from ..schemas import MissionRequest, PageQuery, read_idempotency_key, read_json, read_query
+from ..schemas import HistoryQuery, MissionRequest, read_idempotency_key, read_json, read_query
 from ..services import missions
 from ..services.lifecycle import FINAL_STATUSES, SERVICE_ERROR
 from .guards import login_required
@@ -27,8 +27,14 @@ def create():
 @bp.get("")
 @login_required
 def history():
-    query = read_query(PageQuery)
-    page = missions.list_missions(query.page, query.per_page)
+    query = read_query(HistoryQuery)
+    page = missions.list_missions(
+        query.page,
+        query.per_page,
+        search=query.q,
+        status=query.status,
+        author_id=query.requested_by,
+    )
     return {
         "items": [_summary(mission) for mission in page.items],
         "page": page.page,

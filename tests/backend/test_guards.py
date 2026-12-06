@@ -98,9 +98,14 @@ def test_invalid_command_is_refused(client, signed_in, monkeypatch, body):
 
 
 @pytest.mark.parametrize(
-    "query", ["page=0", "page=-1", "page=abc", "page=9999999999", "per_page=0", "per_page=101", "x=1"]
+    "query",
+    [
+        "page=0", "page=-1", "page=abc", "page=9999999999", "per_page=0", "per_page=101", "x=1",
+        "q=", "q=%20%20", f"q={'k' * 101}", "status=DONE", "status=completed",
+        "requested_by=4", "requested_by=USR-4", "requested_by=USR-0004", "requested_by=usr-004",
+    ],
 )
-def test_invalid_pagination_is_refused(client, signed_in, query):
+def test_invalid_history_query_is_refused(client, signed_in, query):
     assert error(client.get(f"/api/missions?{query}")) == (400, "VALIDATION_ERROR")
 
 

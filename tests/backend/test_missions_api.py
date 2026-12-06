@@ -62,3 +62,42 @@ def test_history_is_shared_between_accounts_and_paginated(log_in):
     assert senior.get("/api/missions?per_page=2").json == first
     assert [m["mission_id"] for m in senior.get("/api/missions?page=2&per_page=2").json["items"]] == [ids[0]]
     assert senior.get("/api/missions?page=9").json["items"] == []
+
+
+def test_history_search_looks_in_the_command_item_destination_and_author(api, log_in):
+    standard, senior = log_in("amina.standard"), log_in("sara.majeure")
+    kit = standard.post("/api/missions", json=COMMAND).json["mission_id"]
+    gloves = senior.post("/api/missions", json={"command": "Apporte des gants"}).json["mission_id"]
+    standard.post("/api/missions", json={"command": "Livre 100% des compresses au bureau"})
+    with api.app_context():
+        mission = get_mission(gloves)
+        mission.item_query, mission.dropoff_zone_id = "gants nitrile", "salle_201"
+        db.session.commit()
+
+    def found(query):
+        return [m["mission_id"] for m in standard.get(f"/api/missions?{query}").json["items"]]
+
+    assert found("q=PANSEMENT") == [kit]
+    assert found("q=nitrile") == found("q=salle_201") == found("q=Sara") == [gloves]
+    assert found("q=%20pansement%20") == [kit]  # surrounding spaces are ignored
+    assert len(found("q=100%25")) == 1
+    assert found("q=0_%25") == []  # % and _ are literal, not wildcards
+    assert found("q=absent") == []
+
+
+def test_history_filters_by_status_and_author_and_combines_them(api, log_in):
+    standard, senior = log_in("amina.standard"), log_in("sara.majeure")
+    ids = [b.post("/api/missions", json=COMMAND).json["mission_id"] for b in (standard, senior, standard)]
+    with api.app_context():
+        get_mission(ids[2]).status = MissionStatus.REJECTED
+        db.session.commit()
+
+    def found(query):
+        page = senior.get(f"/api/missions?{query}").json
+        return [m["mission_id"] for m in page["items"]], page["total"]
+
+    assert found("requested_by=USR-001") == ([ids[2], ids[0]], 2)
+    assert found("status=REJECTED") == ([ids[2]], 1)
+    assert found("status=CREATED&requested_by=USR-001") == ([ids[0]], 1)
+    assert found("status=CREATED&requested_by=USR-003&q=pansement") == ([ids[1]], 1)
+    assert found("requested_by=USR-999") == ([], 0)

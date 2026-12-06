@@ -5,7 +5,6 @@ from functools import wraps
 from flask import Flask, current_app, g, request
 
 from ..errors import ApiError
-from ..models import Role
 from ..services import auth
 
 
@@ -22,22 +21,6 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return guarded
-
-
-def role_required(role: Role):
-    """Also require a role, or answer 403."""
-
-    def decorator(view):
-        @login_required
-        @wraps(view)
-        def guarded(*args, **kwargs):
-            if g.user.role != role:
-                raise ApiError(403, "FORBIDDEN", "Your role does not allow this action.")
-            return view(*args, **kwargs)
-
-        return guarded
-
-    return decorator
 
 
 def register_origin_check(app: Flask) -> None:

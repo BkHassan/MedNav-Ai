@@ -10,7 +10,7 @@ tests → livraison. Une case cochée a une preuve exécutable ou visible.
 | 1 | Page de connexion ; session conservée ; rôle STANDARD / MAJEURE | `frontend/src/pages/LoginPage.jsx`, `tests/frontend/auth.test.jsx`, `tests/backend/test_auth_api.py`, capture 01 | Fait |
 | 2 | Dashboard mobile : zone de texte, envoi, progression des étapes, notifications de succès, de refus et d'échec | `DashboardPage.jsx`, `MissionPage.jsx`, `tests/frontend/dashboard.test.jsx`, `mission.test.jsx`, captures 02 à 05 | Fait |
 | 3 | Historique commun : auteur, article, destination, statut, date, recherche et filtres | `HistoryPage.jsx`, `GET /api/missions?q=&status=&requested_by=`, `tests/frontend/history.test.jsx`, `test_missions_api.py`, captures 06 et 07 | Fait |
-| 4 | Flask : routes, validations, MySQL, journal, file, orchestration | `backend/app/`, 300+ tests dans `tests/backend/` | Fait ; MySQL à exécuter (voir plus bas) |
+| 4 | Flask : routes, validations, MySQL, journal, file, orchestration | `backend/app/`, 313 tests dans `tests/backend/`, dont les tests MySQL | Fait ; vérifié sur MySQL |
 | 5 | Mocks du LLM, du service sémantique et de la navigation | `backend/app/integrations/mocks.py` | Fait |
 | 6 | Script SQL et comptes fictifs, aucun mot de passe en clair | `database/schema.sql`, `seed.sql` (empreintes scrypt) | Fait |
 
@@ -35,11 +35,19 @@ des mocks et retrouve la mission dans l'historique MySQL. »
 | Partie | Vérifié |
 |---|---|
 | Connexion, envoi, statut qui évolue jusqu'à `COMPLETED`, historique | Oui : Vite → Flask → worker avec les mocks, sur SQLite (captures 01 à 07) |
-| Le même parcours sur **MySQL** | **Non encore** : nécessite le mot de passe administrateur de MySQL, voir ci-dessous |
+| Le même parcours sur **MySQL** | Oui, le 6 décembre 2026 (voir ci-dessous) |
 
-Pour terminer : créer la base ([README du backend, « Base de données »](../README.md#base-de-données)),
-lancer `pytest` (les tests MySQL ne doivent plus être ignorés), puis Flask, le
-worker et le frontend, envoyer une demande et la retrouver dans l'historique.
+Vérification sur MySQL 8, le 6 décembre 2026 :
+
+- `pytest` avec `TEST_DATABASE_URL` : 313 réussis, 0 échec. Les 24 tests ignorés
+  exigent les vrais services ou un vrai LLM (recette commune, §11.2).
+- Parcours manuel : `amina.standard` envoie « Apporte un kit de pansement à la
+  salle 204 » ; la mission `MIS-0001` passe à `COMPLETED` en 14 secondes et
+  apparaît dans l'historique.
+- Dans la base `mednav` : la mission, avec `requested_by` = `amina.standard` et
+  `delivered` = 1, et 31 événements dans `mission_events`. Les 9 statuts vont de
+  `CREATED` à `COMPLETED`, avec un seul `STOCK_COMMITTED`.
+
 Commandes de vérification : [backend](../README.md#tests) et
 [frontend](../../frontend/README.md#vérifications).
 

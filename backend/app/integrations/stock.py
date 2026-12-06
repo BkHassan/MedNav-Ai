@@ -1,7 +1,7 @@
 """Contract E: stock changes, made by the semantic service only.
 
 PROVISIONAL: the CdC gives the flow and the single owner, not the operations.
-See backend/docs/stock-boundary.md. One mission reserves one unit (CdC 3.1).
+See backend/docs/semantic-service.md, section Stock. One mission reserves one unit (CdC 3.1).
 All operations are idempotent by mission_id.
 """
 

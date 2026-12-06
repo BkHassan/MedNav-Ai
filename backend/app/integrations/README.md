@@ -95,4 +95,4 @@ Ce qui manque avant d'écrire chaque client :
 | Pose de la base | `contracts/locations.yaml` ; en attendant, `HOME` dans `mocks.py` |
 
 Les éléments marqués `PROVISIONAL` dans le code attendent ces accords. Pour le
-stock (contrat E), voir [la frontière proposée](../../docs/stock-boundary.md).
+stock (contrat E), voir [la frontière proposée](../../docs/semantic-service.md#stock-contrat-e).

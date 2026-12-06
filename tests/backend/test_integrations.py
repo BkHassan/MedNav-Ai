@@ -185,7 +185,7 @@ def test_plan_with_an_unverified_place_is_refused():
             planner.build_plan("MIS-0001", VERIFIED, HOME)
 
 
-# --- Contract E: stock (provisional operations, see backend/docs/stock-boundary.md)
+# --- Contract E: stock (provisional operations, see backend/docs/semantic-service.md)
 
 
 @pytest.fixture

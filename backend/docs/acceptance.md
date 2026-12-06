@@ -92,7 +92,6 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 |---|---|---|
 | Moyenne | Aucune limite d'essais de connexion | Limiter par compte et par adresse IP, par exemple avec un compteur dans MySQL |
 | Moyenne | Seules les dépendances directes sont figées : Werkzeug ou urllib3 peuvent changer d'une installation à l'autre | Ajouter un fichier de verrouillage (`pip freeze` ou pip-tools) |
-| Faible | `/api/health` ne vérifie ni MySQL ni le worker | Ajouter une route de disponibilité séparée |
 | Faible | Le compte MySQL `mednav` a `UPDATE` sur `users`, que l'application n'utilise pas | Retirer ce droit |
 | Faible | Les sessions expirées d'un compte ne sont supprimées qu'à sa prochaine connexion | Nettoyage périodique par le worker |
 | Info | Le contrat D n'a pas d'annulation : un robot hors délai peut encore rouler | Point 9 de [ros-bridge.md](ros-bridge.md) |
@@ -102,35 +101,14 @@ Points vérifiés sans défaut :
 - **Comptes** : mots de passe en scrypt salé ; jeton de session aléatoire, dont MySQL ne garde que l'empreinte.
 - **Cookie** : HttpOnly, SameSite=Lax, Secure en production. Le contrôle de l'en-tête `Origin` protège contre le CSRF.
 - **Droits** : rôle relu dans MySQL à chaque requête. Les champs inconnus (rôle, `user_id`) sont refusés.
-- **Erreurs et journaux** : réponses d'erreur sans détail interne. Journaux JSON sans corps de requête ni paramètres d'URL.
-- **Secrets** : `.env` exclu de Git. La production exige un `SECRET_KEY` de 32 caractères et refuse les mocks.
+- **Erreurs et journaux** : réponses d'erreur sans détail interne. Aucun corps de requête dans les journaux.
+- **Secrets** : `.env` exclu de Git. La production refuse les mocks.
 - **Dépendances** : `pip-audit` ne signale aucune vulnérabilité connue (3 décembre 2026).
 
 ## 5. Démonstration du backend
 
-Avec les services simulés, depuis la racine du dépôt (PowerShell) :
-
-```powershell
-python -m venv .venv; .venv\Scripts\Activate.ps1
-pip install -r backend/requirements-dev.txt
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/setup_dev.sql"
-Copy-Item .env.example .env      # puis remplacer SECRET_KEY
-pytest                           # avec TEST_DATABASE_URL : les tests MySQL s'exécutent
-flask --app backend/wsgi.py run --debug     # terminal 1
-python backend/worker.py                    # terminal 2
-```
-
-Puis, dans un troisième terminal :
-
-```powershell
-$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-Invoke-RestMethod http://localhost:5000/api/auth/login -Method Post -WebSession $s -ContentType application/json -Body '{"username":"amina.standard","password":"MedNav-dev-2026"}'
-Invoke-RestMethod http://localhost:5000/api/missions -Method Post -WebSession $s -ContentType application/json -Body '{"command":"Apporte un kit de pansement à la salle 204"}'
-Invoke-RestMethod http://localhost:5000/api/missions/MIS-0001 -WebSession $s
-```
-
-Le worker avance d'une étape par seconde : la mission atteint `COMPLETED` en
-moins de 30 secondes. Les autres
+Installation, base MySQL et démarrage : [README du backend](../README.md). Avec
+les mocks, une mission atteint `COMPLETED` en moins de 30 secondes. Les autres
 cas sont dans le [README des intégrations](../app/integrations/README.md).
 
 ## 6. Recette réelle

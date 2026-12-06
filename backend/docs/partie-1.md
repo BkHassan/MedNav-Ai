@@ -37,24 +37,11 @@ des mocks et retrouve la mission dans l'historique MySQL. »
 | Connexion, envoi, statut qui évolue jusqu'à `COMPLETED`, historique | Oui : Vite → Flask → worker avec les mocks, sur SQLite (captures 01 à 07) |
 | Le même parcours sur **MySQL** | **Non encore** : nécessite le mot de passe administrateur de MySQL, voir ci-dessous |
 
-Pour terminer la vérification, depuis la racine du dépôt :
-
-```powershell
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/setup_dev.sql"
-Copy-Item .env.example .env      # puis remplacer SECRET_KEY
-pytest                           # les tests MySQL ne doivent plus être ignorés
-```
-
-Puis lancer Flask, le worker et `npm run dev`, envoyer une demande, et la
-retrouver dans l'historique.
-
-## Commandes de vérification
-
-| Commande | Résultat attendu |
-|---|---|
-| `pytest` | Tous les tests passent ; sans MySQL, les tests MySQL et d'acceptation réelle sont ignorés |
-| `npm test` (dans `frontend/`) | Tous les tests passent |
-| `npm run lint`, `npm run build` | Aucune erreur |
+Pour terminer : créer la base ([README du backend, « Base de données »](../README.md#base-de-données)),
+lancer `pytest` (les tests MySQL ne doivent plus être ignorés), puis Flask, le
+worker et le frontend, envoyer une demande et la retrouver dans l'historique.
+Commandes de vérification : [backend](../README.md#tests) et
+[frontend](../../frontend/README.md#vérifications).
 
 ## Ce qui ne dépend pas de Hassan
 

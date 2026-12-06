@@ -55,7 +55,7 @@ l'utilisatrice (`USR-004`), `LLM`, `SEMANTIC`, `PLANNER`, `STOCK`, `ROS_BRIDGE`,
 | `STEP` | Changement de statut d'une étape |
 | `NAVIGATION` | Nouvel état donné par le ROS Bridge |
 | `SERVICE_ERROR` | Erreur d'un service ; notée une fois tant qu'elle se répète. Le détail technique reste dans MySQL |
-| `STOCK_*` | Réservation, voir [stock-boundary.md](stock-boundary.md) |
+| `STOCK_*` | Réservation, voir [le stock (contrat E)](semantic-service.md#stock-contrat-e) |
 | `ROBOT_RESET` | Robot vérifié, file rouverte |
 
 ## Choix validés par Hassan

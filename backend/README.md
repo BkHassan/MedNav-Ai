@@ -51,9 +51,6 @@ Conventions :
 flask --app backend/wsgi.py run --debug
 ```
 
-`GET http://localhost:5000/api/health` renvoie `{"status": "ok"}`. Cette route
-indique que Flask répond ; elle ne teste ni MySQL ni les autres services.
-
 Dans un second terminal, lancer le worker. Sans lui, les missions restent au
 statut `CREATED` :
 
@@ -84,13 +81,13 @@ python backend/worker.py reset-robot
   [le cycle de vie](docs/mission-lifecycle.md).
 - **Un seul worker** : un verrou MySQL empêche d'en lancer deux.
 - **Stock** : Flask ne modifie aucune quantité ; voir
-  [la frontière proposée](docs/stock-boundary.md).
+  [la frontière proposée](docs/semantic-service.md#stock-contrat-e).
 
 ## API
 
 Le contrat complet, avec son schéma JSON, est dans
 [`contracts/contract-a`](../contracts/contract-a/README.md). Toutes les routes
-exigent une session, sauf `health`, `login` et `logout`.
+exigent une session, sauf `login` et `logout`.
 
 | Route | Résultat |
 |---|---|
@@ -150,15 +147,15 @@ Médicament demandé par une infirmière standard : `"status": "REJECTED"`,
 | Variable | Rôle |
 |---|---|
 | `APP_ENV` | `development` (par défaut) ou `production` ; les tests utilisent `testing` |
-| `SECRET_KEY` | Signature des sessions ; 32 caractères minimum en production |
+| `SECRET_KEY` | Signature des sessions : une longue valeur aléatoire |
 | `DATABASE_URL` | Connexion MySQL |
 | `FRONTEND_ORIGIN` | Seule origine autorisée par CORS, avec cookies |
-| `SESSION_HOURS` | Facultative : durée de session en heures (8 par défaut) |
 | `LLM_BACKEND`, `SEMANTIC_BACKEND`, `PLANNER_BACKEND`, `NAVIGATION_BACKEND` | `mock`, vide, ou `ollama` (LLM) et `intelligence` (planificateur) ; voir [Services externes](app/integrations/README.md) |
 | `LLM_MODEL` | Modèle Ollama, obligatoire avec `LLM_BACKEND=ollama` |
 | `TEST_DATABASE_URL` | Facultative : base MySQL des tests |
 
-En production, le cookie de session n'est envoyé qu'en HTTPS.
+Une session dure 8 heures. En production, le cookie de session n'est envoyé
+qu'en HTTPS et les mocks sont refusés.
 
 ## Erreurs
 

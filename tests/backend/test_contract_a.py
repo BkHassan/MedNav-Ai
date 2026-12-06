@@ -12,12 +12,8 @@ from referencing import Registry, Resource
 
 from app import create_app
 from app.integrations.mocks import MockSemanticService
-from app.integrations.services import build_home, require_service
-from app.orchestration.executor import Executor
-from app.orchestration.intake import Intake
-from app.orchestration.stock import settle_stock
 
-from .conftest import ROOT
+from .conftest import ROOT, Worker
 
 SCHEMA = json.loads((ROOT / "contracts" / "contract-a" / "schema.json").read_text(encoding="utf-8"))
 REGISTRY = Registry().with_resource(SCHEMA["$id"], Resource.from_contents(SCHEMA))
@@ -30,28 +26,6 @@ def check(body, definition):
     validator = Draft202012Validator({"$ref": f"{SCHEMA['$id']}#/$defs/{definition}"}, registry=REGISTRY)
     errors = [f"{list(e.absolute_path)}: {e.message}" for e in validator.iter_errors(body)]
     assert not errors, "\n".join(errors)
-
-
-class Worker:
-    """The worker's code with the mocks, one round at a time."""
-
-    def __init__(self, app):
-        self.app = app
-        service = {name: require_service(name, MOCKS) for name in (*MOCKS, "stock")}
-        self.stock = service["stock"]
-        self.intake = Intake(
-            service["llm"], service["semantic"], service["planner"], self.stock, build_home(MOCKS)
-        )
-        self.executor = Executor(service["navigation"], app.config["NAVIGATION_TIMEOUT"])
-
-    def run(self, rounds=1):
-        for _ in range(rounds):
-            with self.app.app_context():
-                self.intake.run_once()
-            with self.app.app_context():
-                self.executor.run_once()
-            with self.app.app_context():
-                settle_stock(self.stock)
 
 
 def test_the_schema_itself_is_valid():
@@ -89,7 +63,7 @@ def test_authentication_bodies(api):
 
 
 def test_mission_bodies_through_a_whole_delivery(api, log_in):
-    browser, worker = log_in(), Worker(api)
+    browser, worker = log_in(), Worker(api, MOCKS)
     headers = {"Idempotency-Key": "contract-a-test"}
     created = browser.post("/api/missions", json=KIT, headers=headers)
     check(created.json, "MissionCreated")
@@ -105,7 +79,7 @@ def test_mission_bodies_through_a_whole_delivery(api, log_in):
         seen.add((mission["status"], mission["current_step_id"] is not None))
         if mission["is_final"]:
             break
-        worker.run()
+        worker.step()
     assert mission["status"] == "COMPLETED"
     assert ("TO_PICKUP", True) in seen  # a running step was checked too
     check(browser.get("/api/missions?q=pansement&status=COMPLETED").json, "MissionPage")
@@ -114,7 +88,9 @@ def test_mission_bodies_through_a_whole_delivery(api, log_in):
 def test_a_refused_mission_body(api, log_in):
     browser = log_in()
     mission_id = browser.post("/api/missions", json={"command": "Apporte ça"}).json["mission_id"]
-    Worker(api).run(3)
+    worker = Worker(api, MOCKS)
+    for _ in range(3):
+        worker.step()
     mission = browser.get(f"/api/missions/{mission_id}").json
     check(mission, "MissionDetail")
     assert (mission["status"], mission["is_final"]) == ("REJECTED", True)

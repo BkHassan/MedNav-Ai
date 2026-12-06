@@ -21,11 +21,10 @@ import pytest
 from sqlalchemy import update
 
 from app.extensions import db
-from app.integrations.services import build_home, require_service
 from app.models import NavigationStatus, UserSession, utc_now
-from app.orchestration.executor import Executor, blocking_missions
-from app.orchestration.intake import Intake
-from app.orchestration.stock import settle_stock
+from app.orchestration.executor import blocking_missions
+
+from .conftest import Worker
 
 DRY_RUN = os.environ.get("ACCEPTANCE_DRY_RUN") == "1"
 SERVICES = ("llm", "semantic", "planner", "navigation")
@@ -58,18 +57,12 @@ def stack(acceptance_db, log_in):
     return Stack(acceptance_db, log_in)
 
 
-class Stack:
+class Stack(Worker):
     """Flask, MySQL and the worker's own code, driven step by step."""
 
     def __init__(self, app, log_in):
-        self.app, self.log_in = app, cache(log_in)
-        service = {name: require_service(name, BACKENDS) for name in (*SERVICES, "stock")}
-        self.bridge, self.stock = service["navigation"], service["stock"]
-        home = build_home(BACKENDS)
-        self.intake = Intake(
-            service["llm"], service["semantic"], service["planner"], service["stock"], home
-        )
-        self.executor = Executor(self.bridge, app.config["NAVIGATION_TIMEOUT"])
+        super().__init__(app, BACKENDS)
+        self.log_in = cache(log_in)
 
     def ask(self, command, username="amina.standard"):
         response = self.log_in(username).post("/api/missions", json={"command": command})
@@ -83,14 +76,6 @@ class Stack:
         if not DRY_RUN:
             pytest.skip("provoke the failure in Gazebo by hand: backend/docs/acceptance.md")
         self.bridge.script(step_id, NavigationStatus.RUNNING, NavigationStatus.FAILED)
-
-    def step(self):
-        with self.app.app_context():
-            self.intake.run_once()
-        with self.app.app_context():
-            self.executor.run_once()
-        with self.app.app_context():
-            settle_stock(self.stock)
 
     def run_until(self, done):
         deadline = time.monotonic() + MINUTES * 60

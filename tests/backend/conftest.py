@@ -10,6 +10,10 @@ from sqlalchemy.engine import make_url
 
 from app import create_app
 from app.extensions import db
+from app.integrations.services import build_home, require_service
+from app.orchestration.executor import Executor
+from app.orchestration.intake import Intake
+from app.orchestration.stock import settle_stock
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -23,6 +27,26 @@ def _run_sql_file(connection, name):
     sql = re.sub(r"--.*", "", (ROOT / "database" / name).read_text(encoding="utf-8"))
     for statement in filter(str.strip, sql.split(";")):
         connection.exec_driver_sql(statement)
+
+
+class Worker:
+    """The worker's own code for the configured services, one round at a time."""
+
+    def __init__(self, app, backends):
+        service = {name: require_service(name, backends) for name in (*backends, "stock")}
+        self.app, self.bridge, self.stock = app, service["navigation"], service["stock"]
+        self.intake = Intake(
+            service["llm"], service["semantic"], service["planner"], self.stock, build_home(backends)
+        )
+        self.executor = Executor(self.bridge, app.config["NAVIGATION_TIMEOUT"])
+
+    def step(self):
+        for action in (self.intake.run_once, self.executor.run_once, self._settle):
+            with self.app.app_context():
+                action()
+
+    def _settle(self):
+        settle_stock(self.stock)
 
 
 @pytest.fixture

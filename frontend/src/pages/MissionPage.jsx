@@ -121,7 +121,7 @@ function Notice({ mission }) {
     INTERRUPTED: mission.delivered
       ? ['danger', `Livraison effectuée, mais le robot n’a pas pu revenir à sa base. ${reason ?? ''}`]
       : ['danger', `Mission interrompue : l’objet n’a pas été livré. ${reason ?? ''}`],
-  }[mission.status] ?? ['info', `En cours : ${statusOf(mission.status).label.toLowerCase()}.`]
+  }[mission.status] ?? ['progress', `En cours : ${statusOf(mission.status).label.toLowerCase()}.`]
 
   return (
     <p className={`alert alert--${tone}`} role="status" aria-live="polite">

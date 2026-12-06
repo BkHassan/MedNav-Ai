@@ -19,8 +19,6 @@
   --tone-warning-ink: #7a4b00;
   --tone-danger: #fbe1e1;
   --tone-danger-ink: #9b1c1c;
-  --tone-info: var(--tone-progress);
-  --tone-info-ink: var(--tone-progress-ink);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--ink);
@@ -292,10 +290,9 @@ a {
 }
 
 .alert--progress,
-.badge--progress,
-.alert--info {
-  background: var(--tone-info);
-  color: var(--tone-info-ink);
+.badge--progress {
+  background: var(--tone-progress);
+  color: var(--tone-progress-ink);
 }
 
 .alert--success,
@@ -464,14 +461,6 @@ summary {
   border-collapse: collapse;
 }
 
-.history thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .history tr {
   display: grid;
   gap: 0.2rem;
@@ -545,7 +534,9 @@ summary {
     position: static;
     width: auto;
     height: auto;
+    overflow: visible;
     clip-path: none;
+    white-space: normal;
   }
 
   .history tr {
@@ -570,11 +561,5 @@ summary {
 
   .pager span {
     grid-column: 2;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
   }
 }

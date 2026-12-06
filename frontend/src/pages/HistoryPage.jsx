@@ -91,7 +91,7 @@ export default function HistoryPage() {
         <>
           <table className="history">
             <caption className="visually-hidden">Missions, de la plus récente à la plus ancienne</caption>
-            <thead>
+            <thead className="visually-hidden">
               <tr>
                 <th scope="col">Mission</th>
                 <th scope="col">Demandeuse</th>

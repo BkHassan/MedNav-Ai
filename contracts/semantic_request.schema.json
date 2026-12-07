@@ -1,0 +1,36 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MedNav Semantic Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "item_query",
+    "destination_query",
+    "user_id",
+    "role",
+    "quantity"
+  ],
+  "properties": {
+    "item_query": {
+      "type": "string",
+      "minLength": 1
+    },
+    "destination_query": {
+      "type": "string",
+      "description": "Can be empty when the item has a fixed destination"
+    },
+    "user_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "enum": ["standard", "majeure"]
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

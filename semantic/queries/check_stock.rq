@@ -1,10 +1,13 @@
+
 PREFIX med: <http://mednav.ai/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?label ?available ?reserved
+SELECT ?label ?available ?reserved ?free
 WHERE {
     ?item rdfs:label ?label ;
           med:quantiteDisponible ?available ;
           med:quantiteReservee ?reserved .
+
+    BIND(?available - ?reserved AS ?free)
 }
 ORDER BY ?label

@@ -69,6 +69,12 @@ med:estStockeDans
     rdfs:domain med:Equipement ;
     rdfs:range med:Zone .
 
+# Destination fixe des dossiers
+med:destinationFixe
+    rdf:type owl:ObjectProperty ;
+    rdfs:domain med:DossierFictif ;
+    rdfs:range med:Zone .
+
 med:appartientCategorie
     rdf:type owl:ObjectProperty ;
     rdfs:domain med:Equipement ;

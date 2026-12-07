@@ -1,0 +1,103 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MedNav Semantic Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "allowed",
+    "available",
+    "item_id",
+    "quantity",
+    "pickup",
+    "dropoff",
+    "reason_code"
+  ],
+  "properties": {
+    "allowed": {
+      "type": "boolean"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "item_id": {
+      "type": ["string", "null"]
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pickup": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "zone_id",
+        "frame",
+        "x",
+        "y",
+        "yaw"
+      ],
+      "properties": {
+        "zone_id": {
+          "type": "string"
+        },
+        "frame": {
+          "type": "string",
+          "const": "map"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      }
+    },
+    "dropoff": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "zone_id",
+        "frame",
+        "x",
+        "y",
+        "yaw"
+      ],
+      "properties": {
+        "zone_id": {
+          "type": "string"
+        },
+        "frame": {
+          "type": "string",
+          "const": "map"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      }
+    },
+    "reason_code": {
+      "type": ["string", "null"],
+      "enum": [
+        null,
+        "ITEM_NOT_FOUND",
+        "AMBIGUOUS_ITEM",
+        "ITEM_ID_NOT_CONFIGURED",
+        "NOT_AUTHORIZED",
+        "OUT_OF_STOCK",
+        "DESTINATION_NOT_FOUND",
+        "AMBIGUOUS_DESTINATION",
+        "POSE_NOT_FOUND"
+      ]
+    }
+  }
+}

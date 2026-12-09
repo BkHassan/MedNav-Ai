@@ -35,11 +35,13 @@ class SemanticResponse(Contract):
 
     @model_validator(mode="after")
     def _is_complete(self):
+        # Allowed and available, but a place may still be unresolved: the
+        # semantic module then sends no pose and a code (DESTINATION_NOT_FOUND,
+        # POSE_NOT_FOUND). Complete without a code, or incomplete with one.
         if self.allowed and self.available:
-            if not (self.item_id and self.quantity and self.pickup and self.dropoff):
-                raise ValueError("an accepted request needs item, quantity, pickup and dropoff")
-            if self.reason_code:
-                raise ValueError("an accepted request has no refusal code")
+            complete = bool(self.item_id and self.quantity and self.pickup and self.dropoff)
+            if complete == bool(self.reason_code):
+                raise ValueError("an accepted request is complete and has no refusal code")
         return self
 
 

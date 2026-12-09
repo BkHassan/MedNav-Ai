@@ -93,6 +93,8 @@ class Intake:
             return _reject(mission, SEMANTIC, verified.reason_code or "NOT_ALLOWED")
         if not verified.available:
             return _reject(mission, SEMANTIC, verified.reason_code or "OUT_OF_STOCK")
+        if verified.reason_code:  # place not resolved: no pose to plan with
+            return _reject(mission, SEMANTIC, verified.reason_code)
 
         with calling(PLANNER):
             plan = self.planner.build_plan(mission.public_id, verified, self.home)

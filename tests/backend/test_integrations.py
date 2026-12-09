@@ -154,6 +154,23 @@ def test_malformed_semantic_answer_is_never_an_authorization(change):
         semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
 
 
+@pytest.mark.parametrize("code", ["DESTINATION_NOT_FOUND", "POSE_NOT_FOUND"])
+@pytest.mark.parametrize("missing", ["pickup", "dropoff"])
+def test_unresolved_place_is_a_refusal_not_an_invalid_answer(code, missing):
+    """Semantic module: allowed and available, but a place without a pose."""
+    semantic = MockSemanticService()
+    semantic.reply_with(CONTRACT_C | {missing: None, "reason_code": code})
+    verified = semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
+    assert (verified.allowed, verified.available, verified.reason_code) == (True, True, code)
+
+
+def test_incomplete_answer_without_a_code_is_invalid():
+    semantic = MockSemanticService()
+    semantic.reply_with(CONTRACT_C | {"dropoff": None})
+    with pytest.raises(InvalidPayload, match="SemanticResponse"):
+        semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
+
+
 # --- Planner
 
 

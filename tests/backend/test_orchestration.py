@@ -172,6 +172,27 @@ def test_planner_refusal_rejects_the_mission(hospital):
     assert outcome(hospital.see(mission_id)) == ("REJECTED", "EXAMPLE", False)
 
 
+def test_unresolved_place_rejects_without_planning(hospital):
+    mission_id = hospital.ask()
+    hospital.semantic.reply_with(
+        {
+            "allowed": True,
+            "available": True,
+            "item_id": "kit_pansement",
+            "quantity": 1,
+            "pickup": None,
+            "dropoff": None,
+            "reason_code": "DESTINATION_NOT_FOUND",
+        }
+    )
+    hospital.take_in()
+    hospital.work()
+    mission = hospital.see(mission_id)
+    assert outcome(mission) == ("REJECTED", "DESTINATION_NOT_FOUND", False)
+    assert mission["events"][-1]["source"] == "SEMANTIC"
+    assert mission["steps"] == stock_events(mission) == hospital.bridge.sent == []
+
+
 def test_a_bug_in_a_service_does_not_block_the_queue(hospital, monkeypatch):
     monkeypatch.setattr(hospital.parser, "parse", lambda command: 1 / 0)
     mission_id = hospital.ask()

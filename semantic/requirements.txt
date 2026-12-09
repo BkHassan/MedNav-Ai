@@ -1,0 +1,4 @@
+rdflib==7.6.0
+requests==2.34.2
+jsonschema  # contracts/test_contracts.py
+pytest==9.2.0

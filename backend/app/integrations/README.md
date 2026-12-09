@@ -59,6 +59,31 @@ Essai avec un vrai LLM (12 commandes françaises, ignoré par défaut) :
 $env:TEST_LLM_MODEL = "<modèle>"; pytest tests/backend/test_intelligence.py
 ```
 
+## Service sémantique de Yahya
+
+`semantic_client.py` appelle le code de `semantic/` sans le modifier :
+`semantic_service.resolve_request` pour le contrat C, `stock_service.py` pour le
+stock et l'inventaire. Fuseki doit tourner (voir `semantic/FUSEKI.md`).
+
+```
+SEMANTIC_BACKEND=yahya
+```
+
+| Côté Flask | Envoyé ou reçu |
+|---|---|
+| Requête (`contracts/semantic_request.schema.json`) | article, destination (`""` si absente), `user_id` et rôle de la session, `quantity: 1` |
+| Réponse acceptée ou refusée | Contrat C, validé comme les autres réponses |
+| Lieu sans pose (`DESTINATION_NOT_FOUND`, `POSE_NOT_FOUND`…) | `REJECTED`, avec son code, sans planification |
+| Fuseki injoignable | `FAILED`, `SERVICE_UNAVAILABLE` |
+| Pas de réponse en 10 s | `FAILED`, `SERVICE_TIMEOUT` |
+
+Le worker refuse encore de démarrer avec `yahya` : la pose de la base du robot
+n'existe pas (`build_home`). Les tests de bout en bout s'en passent :
+
+```powershell
+$env:FUSEKI_TEST_DATASET = "http://localhost:3030/mednav_test"; pytest tests/backend -k real_modules
+```
+
 ## Scénarios disponibles avec les mocks
 
 | Scénario | Comment l'obtenir |
@@ -90,7 +115,7 @@ Ce qui manque avant d'écrire chaque client :
 
 | Client | À obtenir |
 |---|---|
-| Sémantique | Le service lui-même : `service.py` n'existe pas encore. Voir [ce qui manque](../../docs/semantic-service.md) |
+| Sémantique | Branché (`yahya`). Reste la pose de la pharmacie. Voir [ce qui manque](../../docs/semantic-service.md) |
 | ROS Bridge | Le bridge lui-même : `robotics/` est vide. Voir [les points à décider](../../docs/ros-bridge.md) |
 | Pose de la base | `contracts/locations.yaml` ; en attendant, `HOME` dans `mocks.py` |
 

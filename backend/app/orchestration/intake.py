@@ -86,7 +86,10 @@ class Intake:
     def _validate(self, mission: Mission) -> None:
         with calling(SEMANTIC):
             verified = self.semantic.check(
-                mission.author.role, mission.item_query, mission.destination_query
+                mission.author.role,
+                mission.item_query,
+                mission.destination_query,
+                user_id=mission.author.public_id,
             )
         mission.item_id = verified.item_id
         if not verified.allowed:

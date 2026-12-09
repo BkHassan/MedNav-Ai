@@ -46,8 +46,11 @@ class SemanticResponse(Contract):
 
 
 class SemanticService(InventoryReader, Protocol):
-    def check(self, role: Role, item_query: str, destination_query: str) -> SemanticResponse:
-        """Raises ServiceError. `role` comes from the session, never from React.
+    def check(
+        self, role: Role, item_query: str, destination_query: str, user_id: str = ""
+    ) -> SemanticResponse:
+        """Raises ServiceError. `role` and `user_id` come from the session, never from React.
 
-        PROVISIONAL: contract C defines the response only, not this request.
+        Contract C defines the response only; the request follows Yahya's
+        contracts/semantic_request.schema.json.
         """

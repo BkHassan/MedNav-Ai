@@ -104,7 +104,9 @@ class MockCommandParser(_Scripted):
 class MockSemanticService(_Scripted):
     """Fixed answers. Stock never changes: this is not a database."""
 
-    def check(self, role: Role, item_query: str, destination_query: str) -> SemanticResponse:
+    def check(
+        self, role: Role, item_query: str, destination_query: str, user_id: str = ""
+    ) -> SemanticResponse:
         # "kit de pansement" is kit_pansement, "salle 204" is salle_204
         item_id = _slug(item_query).replace("_de_", "_").replace("demonstration", "demo")
         item, zone = ITEMS.get(item_id), ZONES.get(_slug(destination_query))

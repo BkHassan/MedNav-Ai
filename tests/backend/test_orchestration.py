@@ -1,12 +1,17 @@
 """The whole mission flow with mocks, on MySQL, or SQLite without it. No delay."""
 
+import json
+import os
 from datetime import timedelta
 from functools import cache
 
 import pytest
+import requests
 
 from app.extensions import db
 from app.integrations.base import ServiceTimeout, ServiceUnavailable
+from app.integrations import semantic_client
+from app.integrations.intelligence import IntelligenceParser, IntelligencePlanner
 from app.integrations.mocks import (
     HOME,
     MockCommandParser,
@@ -16,6 +21,7 @@ from app.integrations.mocks import (
     MockStockService,
 )
 from app.integrations.navigation import GoalState
+from app.integrations.semantic_client import YahyaSemanticService, YahyaStockService
 from app.models import MissionStatus, NavigationStatus, utc_now
 from app.services.lifecycle import InvalidTransition, transition
 from app.orchestration.executor import Executor, reset_robot
@@ -502,3 +508,78 @@ def test_timeout_keeps_the_last_state_given_by_ros(hospital):
     hospital.work(1)
     step = hospital.see(mission_id)["steps"][0]
     assert (step["status"], step["navigation_status"]) == ("FAILED", "RUNNING")
+
+
+# --- Real modules: Soufian's parser and planner, Yahya's service on Fuseki
+
+
+class ScriptedLLM:
+    """The LLM only: Soufian's parse_command runs for real on its answer."""
+
+    ANSWERS = {
+        KIT: ("kit de pansement", "salle 204"),
+        DRUG: ("médicament de démonstration", "salle 204"),
+        "Apporte un kit de pansement à la salle 999": ("kit de pansement", "salle 999"),
+    }
+
+    def complete(self, system, user):
+        item, place = self.ANSWERS[user]
+        return json.dumps(
+            {"intent": "deliver", "item_query": item, "destination_query": place,
+             "needs_clarification": False, "clarification_question": None}
+        )  # fmt: skip
+
+
+@pytest.fixture
+def real_modules(hospital):
+    """Needs Fuseki with semantic/FUSEKI.md loaded, and a dataset for the stock tests."""
+    dataset = os.environ.get("FUSEKI_TEST_DATASET", "").rstrip("/")
+    if not dataset:
+        pytest.skip("FUSEKI_TEST_DATASET is not set")
+    if not (semantic_client.FOLDER / "semantic_service.py").exists():
+        pytest.skip("semantic/ has no service yet")
+    stock_module = semantic_client._load("stock_service")
+    turtle = b"".join(
+        (semantic_client.FOLDER / path).read_bytes() + b"\n"
+        for path in ("ontology/ontology.ttl", "data/data.ttl", "data/synonymes.ttl")
+    )
+    headers = {"Content-Type": "text/turtle;charset=utf-8"}
+    requests.put(f"{dataset}/data?default", data=turtle, headers=headers, timeout=10)
+    drop = f"DROP SILENT GRAPH <{stock_module.RESERVATIONS}>"
+    requests.post(f"{dataset}/update", data={"update": drop}, timeout=10).raise_for_status()
+
+    hospital.parser = IntelligenceParser(ScriptedLLM())
+    hospital.semantic = YahyaSemanticService()  # reads the mednav dataset
+    hospital.planner = IntelligencePlanner()
+    hospital.stock = YahyaStockService()
+    hospital.stock._stock = stock_module.StockService(stock_module.FusekiEndpoint(dataset))
+    hospital.restart_worker()
+    return hospital.stock._stock
+
+
+def test_real_modules_deliver_the_kit(hospital, real_modules):
+    mission_id = hospital.ask()
+    hospital.take_in()
+    hospital.work()
+    mission = hospital.see(mission_id)
+    assert outcome(mission) == ("COMPLETED", None, True)
+    assert [goal.target.x for goal in hospital.bridge.sent] == [2.0, 8.0, 0.0]
+    kit = next(i for i in real_modules.list_items() if i["item_id"] == "kit_pansement")
+    assert (kit["quantity"], kit["reserved"]) == (14, 2)  # data.ttl: 15 and 2
+
+
+@pytest.mark.parametrize(
+    ("command", "username", "reason"),
+    [
+        (DRUG, "amina.standard", "NOT_AUTHORIZED"),
+        (DRUG, "sara.majeure", "POSE_NOT_FOUND"),  # the pharmacy has no pose yet
+        ("Apporte un kit de pansement à la salle 999", "amina.standard", "DESTINATION_NOT_FOUND"),
+    ],
+)
+def test_real_modules_refuse(hospital, real_modules, command, username, reason):
+    mission_id = hospital.ask(command, username)
+    hospital.take_in()
+    hospital.work()
+    mission = hospital.see(mission_id)
+    assert outcome(mission) == ("REJECTED", reason, False)
+    assert mission["steps"] == stock_events(mission) == hospital.bridge.sent == []

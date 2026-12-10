@@ -7,7 +7,6 @@ from sqlalchemy import Enum, ForeignKey, Text, UniqueConstraint, event, false, t
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
 
@@ -94,12 +93,6 @@ class User(db.Model):
     @property
     def public_id(self) -> str:
         return f"USR-{self.id:03d}"
-
-    def set_password(self, password: str) -> None:
-        self.password_hash = generate_password_hash(password)
-
-    def check_password(self, password: str) -> bool:
-        return check_password_hash(self.password_hash, password)
 
 
 class UserSession(db.Model):

@@ -69,5 +69,6 @@ FUSEKI_TEST_DATASET=http://localhost:3030/mednav_test python -m pytest semantic/
 ## Manques connus
 
 - `PharmaciePrincipale` n'a pas de pose : tout médicament donne `POSE_NOT_FOUND`. La pose doit venir de la carte de Nizar (CdC §7.4).
-- `find_location.rq` ne lit que `rdfs:label`, sans accent : « réception principale » ne trouve pas « Reception principale ».
+- Les accents ne sont pas ignorés par SPARQL : une zone ou un article dont le libellé de `data.ttl` est sans accent a besoin de sa forme accentuée en `skos:altLabel` dans `synonymes.ttl` (lu par `find_item.rq` et `find_location.rq`).
+- La recherche est un `CONTAINS` : « salle 20 » trouve « Salle 204 ». Sans conséquence avec une seule salle, à revoir quand la carte en aura plusieurs.
 - Les identifiants `seringues` et `medicament` sont marqués provisoires dans `semantic_service.py`.

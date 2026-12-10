@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from .contracts import describe
 from .errors import ApiError
 from .models import MissionStatus
 
@@ -93,8 +94,4 @@ def _validate(model: type[P], data) -> P:
     try:
         return model.model_validate(data)
     except ValidationError as error:
-        # Field names and reasons only: the values may include a password.
-        message = "; ".join(
-            f"{'.'.join(map(str, e['loc'])) or 'body'}: {e['msg']}" for e in error.errors()
-        )
-        raise ApiError(400, "VALIDATION_ERROR", message) from None
+        raise ApiError(400, "VALIDATION_ERROR", describe(error)) from None

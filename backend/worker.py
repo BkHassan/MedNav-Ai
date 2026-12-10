@@ -19,31 +19,6 @@ from app.orchestration import Executor, Intake, reset_robot, settle_stock
 POLL_SECONDS = 1
 
 
-class WorkerLock:
-    """A MySQL lock tied to one connection: a second worker cannot start."""
-
-    def __init__(self):
-        self._connection = db.engine.connect()
-
-    def acquire(self) -> bool:
-        return self._scalar("SELECT GET_LOCK(CONCAT(DATABASE(), '.worker'), 0)") == 1
-
-    def is_held(self) -> bool:
-        """Also keeps the connection, hence the lock, from expiring."""
-        return bool(
-            self._scalar("SELECT IS_USED_LOCK(CONCAT(DATABASE(), '.worker')) = CONNECTION_ID()")
-        )
-
-    def close(self) -> None:
-        self._connection.invalidate()  # really closes it, which frees the lock
-        self._connection.close()
-
-    def _scalar(self, query: str):
-        value = self._connection.scalar(text(query))
-        self._connection.commit()
-        return value
-
-
 def main() -> None:
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     app = create_app()
@@ -87,6 +62,31 @@ def main() -> None:
         app.logger.info("worker stopped")
     finally:
         stop.set()
+
+
+class WorkerLock:
+    """A MySQL lock tied to one connection: a second worker cannot start."""
+
+    def __init__(self):
+        self._connection = db.engine.connect()
+
+    def acquire(self) -> bool:
+        return self._scalar("SELECT GET_LOCK(CONCAT(DATABASE(), '.worker'), 0)") == 1
+
+    def is_held(self) -> bool:
+        """Also keeps the connection, hence the lock, from expiring."""
+        return bool(
+            self._scalar("SELECT IS_USED_LOCK(CONCAT(DATABASE(), '.worker')) = CONNECTION_ID()")
+        )
+
+    def close(self) -> None:
+        self._connection.invalidate()  # really closes it, which frees the lock
+        self._connection.close()
+
+    def _scalar(self, query: str):
+        value = self._connection.scalar(text(query))
+        self._connection.commit()
+        return value
 
 
 class LostLock(Exception):

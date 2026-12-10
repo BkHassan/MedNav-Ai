@@ -24,7 +24,15 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from .contracts import InvalidPayload, Location, NavigationGoal, Plan, Pose, ServiceError, verify_plan
+from .contracts import (
+    InvalidPayload,
+    Location,
+    NavigationGoal,
+    Plan,
+    Pose,
+    ServiceError,
+    verify_plan,
+)
 from .lifecycle import (
     LLM,
     OPERATOR,
@@ -48,45 +56,24 @@ logger = logging.getLogger(__name__)
 
 S = MissionStatus
 
+PENDING = (S.CREATED, S.INTERPRETING, S.VALIDATING)
 
+# Mission status: (step to carry out, next status, status if navigation fails)
+PHASES = {
+    S.TO_PICKUP: ("NAVIGATE_PICKUP", S.PICKING_UP, S.FAILED),
+    S.PICKING_UP: ("LOAD", S.TO_DESTINATION, None),
+    S.TO_DESTINATION: ("NAVIGATE_DROPOFF", S.DELIVERING, S.INTERRUPTED),
+    S.DELIVERING: ("UNLOAD", S.RETURNING, None),
+    S.RETURNING: ("NAVIGATE_HOME", S.COMPLETED, S.INTERRUPTED),
+}
+
+ROBOT_RESET = "ROBOT_RESET"
+ROBOT_CHECKED = "Robot vérifié, file de missions rouverte."
 STOCK_REQUESTED = "STOCK_REQUESTED"
 STOCK_RESERVED = "STOCK_RESERVED"
 STOCK_REFUSED = "STOCK_REFUSED"
 STOCK_RELEASED = "STOCK_RELEASED"
 STOCK_COMMITTED = "STOCK_COMMITTED"
-
-
-def settle_stock(stock) -> None:
-    """Commit or release what is due. Failures are retried at the next call."""
-    requested = Mission.events.any(MissionEvent.type == STOCK_REQUESTED)
-    settled = Mission.events.any(
-        MissionEvent.type.in_((STOCK_REFUSED, STOCK_RELEASED, STOCK_COMMITTED))
-    )
-    due = or_(
-        Mission.delivered.is_(True),
-        Mission.status.in_((MissionStatus.FAILED, MissionStatus.REJECTED)),
-    )
-    missions = db.session.scalars(
-        select(Mission).where(requested, ~settled, due).order_by(Mission.id)
-    ).all()
-    for mission in missions:
-        try:
-            if mission.delivered:
-                stock.commit(mission.public_id)
-                add_event(mission, STOCK_COMMITTED, STOCK)
-            else:
-                stock.release(mission.public_id)
-                add_event(mission, STOCK_RELEASED, STOCK)
-            db.session.commit()
-        except ServiceError as error:
-            logger.warning("%s: stock not settled, will retry: %r", mission.public_id, error)
-            record_service_error(mission, STOCK, error)
-            db.session.commit()
-
-
-# --- Intake
-
-PENDING = (MissionStatus.CREATED, MissionStatus.INTERPRETING, MissionStatus.VALIDATING)
 
 
 @dataclass
@@ -103,9 +90,7 @@ class Intake:
 
     def run_once(self) -> bool:
         """Process the oldest pending mission. False if there is none."""
-        mission = db.session.scalar(
-            select(Mission).where(Mission.status.in_(PENDING)).order_by(Mission.id).limit(1)
-        )
+        mission = _first(Mission.status.in_(PENDING), Mission.id)
         if mission is None:
             return False
         try:
@@ -119,12 +104,12 @@ class Intake:
         return True
 
     def _process(self, mission: Mission) -> None:
-        if mission.status == MissionStatus.CREATED:
-            transition(mission, MissionStatus.INTERPRETING, WORKER)
+        if mission.status == S.CREATED:
+            transition(mission, S.INTERPRETING, WORKER)
             db.session.commit()
-        if mission.status == MissionStatus.INTERPRETING:
+        if mission.status == S.INTERPRETING:
             self._interpret(mission)
-        if mission.status == MissionStatus.VALIDATING:
+        if mission.status == S.VALIDATING:
             self._validate(mission)
 
     def _interpret(self, mission: Mission) -> None:
@@ -134,10 +119,9 @@ class Intake:
         mission.destination_query = parsed.destination_query
         if parsed.needs_clarification:
             message = "Demande ambiguë : précisez l'article et la destination."
-            _reject(mission, LLM, "NEEDS_CLARIFICATION", message)
-        else:
-            transition(mission, MissionStatus.VALIDATING, WORKER)
-            db.session.commit()
+            return _reject(mission, LLM, "NEEDS_CLARIFICATION", message)
+        transition(mission, S.VALIDATING, WORKER)
+        db.session.commit()
 
     def _validate(self, mission: Mission) -> None:
         with calling(SEMANTIC):
@@ -174,7 +158,7 @@ class Intake:
 
         add_event(mission, STOCK_RESERVED, STOCK)
         _save_steps(mission, plan)
-        transition(mission, MissionStatus.QUEUED, WORKER)
+        transition(mission, S.QUEUED, WORKER)
         db.session.commit()
 
     def _fail(self, mission: Mission, reason: str, error: Exception) -> None:
@@ -183,42 +167,8 @@ class Intake:
         source = getattr(error, "source", WORKER)
         if isinstance(error, ServiceError):
             record_service_error(mission, source, error)
-        transition(mission, MissionStatus.FAILED, source, reason)
+        transition(mission, S.FAILED, source, reason)
         db.session.commit()
-
-
-def _reject(mission: Mission, source: str, reason: str, message: str | None = None) -> None:
-    transition(mission, MissionStatus.REJECTED, source, reason, message)
-    db.session.commit()
-
-
-def _save_steps(mission: Mission, plan: Plan) -> None:
-    for step in plan.steps:
-        pose = {"x": step.target.x, "y": step.target.y, "yaw": step.target.yaw} if step.target else {}
-        db.session.add(
-            MissionStep(
-                mission_id=mission.id,
-                step_id=step.step_id,
-                step_order=step.order,
-                type=step.type,
-                zone_id=step.zone_id,
-                **pose,
-            )
-        )
-
-
-# --- Execution
-
-ROBOT_RESET = "ROBOT_RESET"
-
-# Mission status: (step to carry out, next status, status if navigation fails)
-PHASES = {
-    S.TO_PICKUP: ("NAVIGATE_PICKUP", S.PICKING_UP, S.FAILED),
-    S.PICKING_UP: ("LOAD", S.TO_DESTINATION, None),
-    S.TO_DESTINATION: ("NAVIGATE_DROPOFF", S.DELIVERING, S.INTERRUPTED),
-    S.DELIVERING: ("UNLOAD", S.RETURNING, None),
-    S.RETURNING: ("NAVIGATE_HOME", S.COMPLETED, S.INTERRUPTED),
-}
 
 
 @dataclass
@@ -297,6 +247,39 @@ class Executor:
         record_navigation(mission, step, state.status, self.now())
 
 
+def settle_stock(stock) -> None:
+    """Commit or release what is due. Failures are retried at the next call."""
+    requested = Mission.events.any(MissionEvent.type == STOCK_REQUESTED)
+    settled = Mission.events.any(
+        MissionEvent.type.in_((STOCK_REFUSED, STOCK_RELEASED, STOCK_COMMITTED))
+    )
+    due = or_(Mission.delivered.is_(True), Mission.status.in_((S.FAILED, S.REJECTED)))
+    missions = db.session.scalars(
+        select(Mission).where(requested, ~settled, due).order_by(Mission.id)
+    ).all()
+    for mission in missions:
+        try:
+            if mission.delivered:
+                stock.commit(mission.public_id)
+                add_event(mission, STOCK_COMMITTED, STOCK)
+            else:
+                stock.release(mission.public_id)
+                add_event(mission, STOCK_RELEASED, STOCK)
+        except ServiceError as error:
+            logger.warning("%s: stock not settled, will retry: %r", mission.public_id, error)
+            record_service_error(mission, STOCK, error)
+        db.session.commit()
+
+
+def reset_robot() -> list[str]:
+    """Reopen the queue once someone has checked the robot and its base."""
+    missions = blocking_missions()
+    for mission in missions:
+        add_event(mission, ROBOT_RESET, OPERATOR, message=ROBOT_CHECKED)
+    db.session.commit()
+    return [mission.public_id for mission in missions]
+
+
 def blocking_missions() -> list[Mission]:
     """Missions that failed on the way and whose robot nobody has checked yet."""
     return db.session.scalars(
@@ -308,15 +291,25 @@ def blocking_missions() -> list[Mission]:
     ).all()
 
 
-def reset_robot() -> list[str]:
-    """Reopen the queue once someone has checked the robot and its base."""
-    missions = blocking_missions()
-    for mission in missions:
-        message = "Robot vérifié, file de missions rouverte."
-        add_event(mission, ROBOT_RESET, OPERATOR, message=message)
-    db.session.commit()
-    return [mission.public_id for mission in missions]
-
-
 def _first(condition, *order) -> Mission | None:
     return db.session.scalar(select(Mission).where(condition).order_by(*order).limit(1))
+
+
+def _reject(mission: Mission, source: str, reason: str, message: str | None = None) -> None:
+    transition(mission, S.REJECTED, source, reason, message)
+    db.session.commit()
+
+
+def _save_steps(mission: Mission, plan: Plan) -> None:
+    for step in plan.steps:
+        pose = {"x": step.target.x, "y": step.target.y, "yaw": step.target.yaw} if step.target else {}
+        db.session.add(
+            MissionStep(
+                mission_id=mission.id,
+                step_id=step.step_id,
+                step_order=step.order,
+                type=step.type,
+                zone_id=step.zone_id,
+                **pose,
+            )
+        )

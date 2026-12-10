@@ -32,6 +32,9 @@ from .models import Role
 ROOT = Path(__file__).resolve().parents[2]
 INTELLIGENCE_FOLDER = ROOT / "intelligence"
 SEMANTIC_FOLDER = ROOT / "semantic"
+DEFAULT_TIMEOUT = 20  # seconds for one call to the LLM
+SEMANTIC_TIMEOUT = 10  # seconds, for each call
+QUANTITY = 1  # one mission reserves one unit (CdC 3.1, step 6)
 
 
 def build_service(name: str, backends: Mapping[str, str], required: bool = False):
@@ -60,7 +63,14 @@ def build_home(backends: Mapping[str, str]) -> Location:
 
 # --- Soufian's parser and planner
 
-DEFAULT_TIMEOUT = 20  # seconds for one call to the LLM
+
+def gemini_parser() -> "IntelligenceParser":
+    """GeminiClient of llm_clients.py reads GEMINI_API_KEY and GEMINI_MODEL."""
+    try:
+        client = _load(INTELLIGENCE_FOLDER, "llm_clients").GeminiClient()
+    except ValueError:
+        raise ValueError("LLM_BACKEND=gemini needs GEMINI_API_KEY and GEMINI_MODEL") from None
+    return IntelligenceParser(_Timed(client, _timeout()))
 
 
 class IntelligenceParser:
@@ -80,6 +90,20 @@ class IntelligenceParser:
         return read_payload(ParsedCommand, parsed.model_dump_json())
 
 
+class IntelligencePlanner:
+    def __init__(self):
+        self._planner = _load(INTELLIGENCE_FOLDER, "planner")
+        self._schemas = _load(INTELLIGENCE_FOLDER, "schemas")
+
+    def build_plan(self, mission_id: str, verified: SemanticResponse, home: Location) -> Plan:
+        plan = self._planner.build_plan(
+            self._schemas.SemanticResponse(**verified.model_dump()),
+            self._schemas.Location(**home.model_dump()),
+            mission_id,
+        )
+        return read_payload(Plan, plan.model_dump_json())
+
+
 class _Timed:
     """Gives each call of `client` the timeout of LLM_TIMEOUT."""
 
@@ -91,85 +115,16 @@ class _Timed:
 
 
 def _timeout() -> float:
-    raw = os.environ.get("LLM_TIMEOUT", "").strip() or str(DEFAULT_TIMEOUT)
     try:
-        seconds = float(raw)
+        seconds = float(os.environ.get("LLM_TIMEOUT", "").strip() or DEFAULT_TIMEOUT)
     except ValueError:
-        seconds = 0
+        seconds = 0  # refused below
     if not 0 < seconds <= 300:
         raise ValueError("LLM_TIMEOUT must be a number of seconds between 0 and 300")
     return seconds
 
 
-def gemini_parser() -> IntelligenceParser:
-    """GeminiClient of llm_clients.py reads GEMINI_API_KEY and GEMINI_MODEL."""
-    try:
-        client = _load(INTELLIGENCE_FOLDER, "llm_clients").GeminiClient()
-    except ValueError:
-        raise ValueError("LLM_BACKEND=gemini needs GEMINI_API_KEY and GEMINI_MODEL") from None
-    return IntelligenceParser(_Timed(client, _timeout()))
-
-
-class IntelligencePlanner:
-    def __init__(self):
-        self._planner, self._schemas = _load(INTELLIGENCE_FOLDER, "planner"), _load(INTELLIGENCE_FOLDER, "schemas")
-
-    def build_plan(self, mission_id: str, verified: SemanticResponse, home: Location) -> Plan:
-        plan = self._planner.build_plan(
-            self._schemas.SemanticResponse(**verified.model_dump()),
-            self._schemas.Location(**home.model_dump()),
-            mission_id,
-        )
-        return read_payload(Plan, plan.model_dump_json())
-
-
 # --- Yahya's semantic service: contract C, the stock (contract E) and the inventory
-
-SEMANTIC_TIMEOUT = 10  # seconds, for each call
-QUANTITY = 1  # one mission reserves one unit (CdC 3.1, step 6)
-
-
-def _load(folder: Path, module: str):
-    if str(folder) not in sys.path:
-        sys.path.append(str(folder))
-    return import_module(module)
-
-
-def _within(seconds: float, call, *args):
-    """Run `call` with a time limit.
-
-    rdflib gives urlopen no timeout, and semantic_service.py cannot be changed:
-    the call runs in a thread that we stop waiting for. Fuseki may still
-    process a request that timed out; reading it twice is harmless.
-    """
-    outcome = {}
-
-    def run():
-        try:
-            outcome["value"] = call(*args)
-        except Exception as error:  # handed to the caller below
-            outcome["error"] = error
-
-    worker = threading.Thread(target=run, daemon=True)
-    worker.start()
-    worker.join(seconds)
-    if worker.is_alive():
-        raise ServiceTimeout(f"no answer in {seconds} s")
-    if "error" in outcome:
-        _raise(outcome["error"])
-    return outcome["value"]
-
-
-def _raise(error: Exception):
-    """Convert errors into ServiceError; other errors are bugs and propagate."""
-    if isinstance(error, requests.Timeout | TimeoutError):
-        raise ServiceTimeout(type(error).__name__) from error
-    if isinstance(error, ValueError | OSError | requests.RequestException):
-        # rdflib turns a failed HTTP call into ValueError; so does an invalid request.
-        cause = error.__context__ or error
-        failure = ServiceTimeout if isinstance(cause, TimeoutError) else ServiceUnavailable
-        raise failure(type(cause).__name__) from error
-    raise error
 
 
 class YahyaSemanticService:
@@ -239,3 +194,46 @@ IMPLEMENTATIONS = {
     # Follows SEMANTIC_BACKEND: the semantic service is the only stock owner.
     "stock": {"mock": mocks.MockStockService, "yahya": YahyaStockService},
 }
+
+
+def _load(folder: Path, module: str):
+    if str(folder) not in sys.path:
+        sys.path.append(str(folder))
+    return import_module(module)
+
+
+def _within(seconds: float, call, *args):
+    """Run `call` with a time limit.
+
+    rdflib gives urlopen no timeout, and semantic_service.py cannot be changed:
+    the call runs in a thread that we stop waiting for. Fuseki may still
+    process a request that timed out; reading it twice is harmless.
+    """
+    outcome = {}
+
+    def run():
+        try:
+            outcome["value"] = call(*args)
+        except Exception as error:  # handed to the caller below
+            outcome["error"] = error
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        raise ServiceTimeout(f"no answer in {seconds} s")
+    if "error" in outcome:
+        _raise(outcome["error"])
+    return outcome["value"]
+
+
+def _raise(error: Exception):
+    """Convert errors into ServiceError; other errors are bugs and propagate."""
+    if isinstance(error, requests.Timeout | TimeoutError):
+        raise ServiceTimeout(type(error).__name__) from error
+    if isinstance(error, ValueError | OSError | requests.RequestException):
+        # rdflib turns a failed HTTP call into ValueError; so does an invalid request.
+        cause = error.__context__ or error
+        failure = ServiceTimeout if isinstance(cause, TimeoutError) else ServiceUnavailable
+        raise failure(type(cause).__name__) from error
+    raise error

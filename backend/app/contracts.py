@@ -40,10 +40,12 @@ def read_payload(model: type[C], body: str | bytes) -> C:
     try:
         return model.model_validate_json(body)
     except ValidationError as error:
-        details = "; ".join(
-            f"{'.'.join(map(str, e['loc'])) or 'body'}: {e['msg']}" for e in error.errors()
-        )
-        raise InvalidPayload(f"{model.__name__}: {details}") from None
+        raise InvalidPayload(f"{model.__name__}: {describe(error)}") from None
+
+
+def describe(error: ValidationError) -> str:
+    """Field names and reasons only: the values may include a password."""
+    return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'body'}: {e['msg']}" for e in error.errors())
 
 
 # --- Contract B: the LLM turns a French command into words, nothing more

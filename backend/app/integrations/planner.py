@@ -4,7 +4,7 @@ The output is the PlanResult of intelligence/schemas.py. It is not in the CdC
 contracts yet.
 """
 
-from typing import Literal, Protocol
+from typing import Literal
 
 from .base import Code, Contract, InvalidPayload, Name
 from .semantic import Location, Pose, SemanticResponse
@@ -25,11 +25,6 @@ class Plan(Contract):
     status: Literal["PLANNED", "REJECTED"]
     reason_code: Code | None
     steps: list[PlanStep]
-
-
-class MissionPlanner(Protocol):
-    def build_plan(self, mission_id: str, verified: SemanticResponse, home: Location) -> Plan:
-        """Raises ServiceError. Implementations return verify_plan(...)."""
 
 
 def verify_plan(plan: Plan, mission_id: str, verified: SemanticResponse, home: Location) -> Plan:

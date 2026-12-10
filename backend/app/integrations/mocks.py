@@ -17,7 +17,7 @@ from .base import Contract, ServiceError, ServiceTimeout, ServiceUnavailable, re
 from .inventory import InventoryItem
 from .llm import ParsedCommand
 from .navigation import GoalState, NavigationGoal
-from .planner import Plan, verify_plan
+from .planner import Plan
 from .semantic import Location, SemanticResponse
 
 # The poses of stock and salle_204 are the fictitious ones of the CdC example.
@@ -221,7 +221,7 @@ class MockMissionPlanner(_Scripted):
                 }
                 for order, (step_type, place) in enumerate(route, start=1)
             ]
-        return verify_plan(self._answer(Plan, plan), mission_id, verified, home)
+        return self._answer(Plan, plan)
 
 
 @dataclass

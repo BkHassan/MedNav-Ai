@@ -21,6 +21,7 @@ from app.integrations.mocks import (
     MockSemanticService,
     MockStockService,
 )
+from app.integrations.planner import verify_plan
 from app.integrations.services import build_service
 from app.models import Role
 from app.orchestration.intake import Intake
@@ -179,7 +180,7 @@ def test_changed_planner_output_is_refused(monkeypatch):
 
     monkeypatch.setattr(planner._planner, "build_plan", moved)
     with pytest.raises(InvalidPayload, match="Plan"):
-        planner.build_plan("MIS-0001", verified, HOME)
+        verify_plan(planner.build_plan("MIS-0001", verified, HOME), "MIS-0001", verified, HOME)
 
 
 # --- Configuration

@@ -5,9 +5,7 @@ are those of the CdC class diagram (Equipement and Stock). This interface must
 never change stock.
 """
 
-from typing import Protocol
-
-from .base import Contract, ServiceUnavailable
+from .base import Contract
 
 
 class InventoryItem(Contract):
@@ -18,14 +16,3 @@ class InventoryItem(Contract):
     quantity: int
     reserved: int
 
-
-class InventoryReader(Protocol):
-    def list_items(self) -> list[InventoryItem]:
-        """Raises ServiceError."""
-
-
-class InventoryNotConnected:
-    """Used when no semantic service is configured."""
-
-    def list_items(self) -> list[InventoryItem]:
-        raise ServiceUnavailable("no semantic service is configured")

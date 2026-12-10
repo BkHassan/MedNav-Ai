@@ -12,6 +12,9 @@ export class ApiError extends Error {
   }
 }
 
+/** How often an open mission is read again (contract A: until is_final). */
+export const POLL_MS = 2000
+
 let onUnauthorized = () => {}
 
 /** Called with the ApiError whenever the server says the session is missing or expired. */

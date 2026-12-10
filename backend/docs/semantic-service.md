@@ -1,35 +1,13 @@
-# Service sémantique : ce qui manque pour le brancher (contrat C)
+# Service sémantique (contrat C) et stock (contrat E)
 
-**Pour Yahya, de la part de Hassan.** État relevé le 3 décembre 2026 sur la
-branche `feat/yahya-semantic` (commit `8dd768f`). Les quatre requêtes ont été
-exécutées avec rdflib, sans Fuseki ; aucun fichier de `semantic/` n'a été modifié.
+**Pour Yahya, de la part de Hassan.** Le service est branché :
+`SEMANTIC_BACKEND=yahya` appelle `semantic/semantic_service.py` pour le contrat C
+et `semantic/stock_service.py` pour le stock et l'inventaire. Le branchement est
+décrit dans le [README du backend](../README.md#service-sémantique-de-yahya).
 
-Le service n'est pas branché : `semantic/service.py` n'existe pas encore (CdC
-§8.3, point 4). Flask garde donc `SEMANTIC_BACKEND=mock`. Il ne lira pas Fuseki
-lui-même : ce serait un second service sémantique.
-
-## Contrat C comparé au travail actuel
-
-| Contrat C | Aujourd'hui | À faire |
-|---|---|---|
-| Trouver l'article | `find_item.rq` cherche toujours « pansement » | Paramétrer. « médicament » ne trouve pas « Medicament de demonstration » (accent) ; aucun synonyme |
-| Trouver la destination | `find_location.rq` lit toujours `med:Salle204` | Paramétrer |
-| `allowed` | `check_permission.rq` liste tous les rôles ; les catégories suivent l'exemple du CdC §2.4, mais la destination n'entre pas dans la décision | Filtrer par rôle et article ; relier `STANDARD` et `MAJEURE` à `RoleStandard` et `RoleMajeure` |
-| `available` | `check_stock.rq` donne les quantités, sans décision. `DossierDemo` n'a aucune quantité | Décider en tenant compte des réservations ; ajouter la quantité |
-| `item_id` | `med:KitPansement` | `kit_pansement` |
-| `quantity` | 15 disponibles | L'exemple du contrat donne 1 : quantité à livrer ou en stock ? |
-| `pickup` | **Aucune pose** pour `Stock`, `PharmaciePrincipale` et `ReceptionPrincipale` : aucune livraison n'est possible | Ajouter les poses validées |
-| `dropoff` | Seule `Salle204` a une pose ; `BureauMedicalRestreint` n'en a pas | Ajouter les poses validées |
-| `zone_id` | `med:Salle204`, `med:Stock` | `salle_204`, `stock` |
-| `frame` | Absent | `"map"` |
-| `reason_code` | Absent | Liste des codes de refus, à mettre dans `contracts/` |
-
-Il manque aussi la base du robot, nécessaire au retour. Les identifiants et les
-poses se valident avec Nizar et Mohammed (§7.4), puis vont dans `contracts/`.
-
-Autres livrables du §8.3 absents de la branche : documentation Fuseki,
-démonstration d'une inférence OWL, tests SPARQL avec vérifications
-(`test_sparql.py` affiche les résultats sans les vérifier).
+Restent ouverts : la pose de la pharmacie et celle de la base du robot, à valider
+avec Nizar et Mohammed (§7.4), puis à mettre dans `contracts/`, et la
+démonstration d'une inférence OWL demandée au §8.3.
 
 ## Ce que Flask vérifie dans chaque réponse
 
@@ -85,11 +63,11 @@ Les noms et le transport (HTTP ou Python) restent à choisir ensemble.
 | `release(mission_id)` | Échec avant le chargement | Annule la réservation | Sans effet |
 | `commit(mission_id)` | Livraison virtuelle confirmée | Décrémente le disponible et solde la réservation | Sans effet |
 
-### Ce que fait Flask aujourd'hui, avec un mock
+### Ce que fait Flask
 
 Flask écrit `STOCK_REQUESTED` dans `mission_events` **avant** d'appeler
 `reserve`. Le worker en déduit ensuite ce qui reste à faire, et recommence tant
-qu'il n'a pas de réponse (`app/orchestration/stock.py`) :
+qu'il n'a pas de réponse (`settle_stock`, `app/orchestration.py`) :
 
 | Situation de la mission | Opération |
 |---|---|
@@ -113,10 +91,12 @@ Si MySQL est reconstruit, les missions recommencent à `MIS-0001`. Les
 `mission_id` mémorisés par le service sémantique doivent être effacés en même
 temps, sinon il prendra une nouvelle mission pour une répétition.
 
-## Décisions attendues
+## Décisions prises au branchement
 
-1. Transport : HTTP ou module Python ?
-2. Forme de la requête (rôle, article, destination) et délai maximal.
-3. Liste des `reason_code`, et réponse en cas de panne de Fuseki.
-4. Lecture de l'inventaire pour `GET /api/inventory`.
-5. Réponses aux questions sur le stock, ci-dessus.
+1. Transport : module Python, appelé par Flask (`app/clients.py`).
+2. Requête : `contracts/semantic_request.schema.json` ; 10 s au plus par appel.
+3. Codes de refus : ceux de `semantic_service.py` ; Fuseki injoignable donne
+   `SERVICE_UNAVAILABLE`.
+4. Inventaire de `GET /api/inventory` : `stock_service.list_items()`.
+
+Les questions sur le stock, ci-dessus, attendent encore la réponse de Yahya.

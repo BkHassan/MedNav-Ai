@@ -59,16 +59,16 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 | # | Point (exigence) | Tests principaux | Statut |
 |---|---|---|---|
 | 1 | Authentification et session (F-01) | Au (7 tests), G `test_every_route_is_private_unless_listed` | Logique ; stockage MySQL non vérifié |
-| 2 | STANDARD / MAJEURE côté serveur (F-02) | O `test_refusal_…`, `test_senior_nurse_…` ; Au `test_account_changes_apply_to_open_sessions` | Logique ; la politique réelle dépend du service de Yahya (bloqué) |
+| 2 | STANDARD / MAJEURE côté serveur (F-02) | O `test_refusal_…`, `test_senior_nurse_…` ; Au `test_account_changes_apply_to_open_sessions` | Logique ; avec le vrai service de Yahya : O `test_real_modules_refuse` (`NOT_AUTHORIZED`), Fuseki requis |
 | 3 | Création et historique commun paginé (F-03, F-04) | M, P `test_history_is_shared_paginated_and_newest_first` | Logique ; MySQL non vérifié. Recherche et filtres : M `test_history_search_…`, `test_history_filters_…` (D-04 corrigé) |
 | 4 | Auteur et horodatage UTC | P `test_mission_is_persisted_with_author_and_utc_timestamp`, Au | MySQL |
-| 5 | Validation LLM et ambiguïté (F-06) | I (contrat B), In (36 tests) | Logique ; vrai LLM non essayé |
-| 6 | Permissions et stock sémantiques | I (contrat C) | Bloqué : `service.py` absent ([semantic-service.md](semantic-service.md)) |
+| 5 | Validation LLM et ambiguïté (F-06) | I (contrat B), In (36 tests) | Logique ; Gemini essayé le 10 décembre 2026 : 11 commandes sur 12, la douzième hors délai puis réussie trois fois |
+| 6 | Permissions et stock sémantiques | I (contrat C) | Avec le vrai service : O `test_real_modules_deliver_the_kit`, `test_real_modules_refuse`, Fuseki requis ([semantic-service.md](semantic-service.md)) |
 | 7 | Aucun déplacement après un refus (F-06) | O `test_refusal_…`, `test_service_error_fails_safely_…` | Logique |
 | 8 | Planification déterministe depuis des poses vérifiées | I `test_plan_with_an_unverified_place_is_refused`, In `test_plan_is_pickup_dropoff_home_and_reproducible` | Logique ; pose de la base fictive (D-02) |
 | 9 | Un seul robot, file séquentielle (F-07) | O `test_second_mission_waits_for_the_first`, P `test_only_one_worker_can_run` | Logique ; verrou MySQL non vérifié |
 | 10 | ROS Bridge et statuts d'action | I (contrat D), L, O `test_goal_of_another_mission_…` | Bloqué : bridge absent ([ros-bridge.md](ros-bridge.md)) |
-| 11 | Réservation idempotente, pas de double décrément (F-10) | O `test_delivery_is_decremented_once_…`, `test_last_unit_is_reserved_once`, `test_crash_after_the_reservation_…` | Logique avec le mock ; bloqué : opérations non acceptées par Yahya |
+| 11 | Réservation idempotente, pas de double décrément (F-10) | O `test_delivery_is_decremented_once_…`, `test_last_unit_is_reserved_once`, `test_crash_after_the_reservation_…` | Logique avec le mock ; sur Fuseki, `semantic/tests/test_stock_service.py` (20 réservations simultanées, une seule acceptée). Opérations encore à confirmer par Yahya |
 | 12 | `COMPLETED` après retour confirmé (F-08) | O `test_completed_only_after_the_return_is_confirmed`, L `test_completed_needs_delivery_and_return` | Logique |
 | 13 | Échec, interruption, délai (F-09) | O `test_navigation_failure_…`, `test_navigation_without_result_ends_in_timeout` | Logique |
 | 14 | Journal et historique cohérents | L, O `test_events_name_who_caused_them`, P `test_events_are_append_only` | Logique ; ajout seul MySQL non vérifié |
@@ -81,9 +81,9 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 |---|---|---|---|
 | D-01 | Moyenne | Après un échec ou un délai de navigation, l'événement d'incident mettait l'étape dans `message` au lieu de `step_id` | **Corrigé** (`transition(..., step_id=)`) ; détecté par T-10 |
 | D-02 | Bloquante | La pose de la base est fictive : `build_home` refuse tout service sémantique réel, donc le worker ne peut pas démarrer en réel | Ouvert : attend `contracts/locations.yaml` (Nizar, Yahya, Mohammed) |
-| D-03 | Bloquante | Pas de client réel pour le service sémantique, le stock et le ROS Bridge : la production refuse les mocks | Ouvert : services absents du dépôt |
+| D-03 | Bloquante | Pas de client réel pour le ROS Bridge : la production refuse les mocks | Ouvert : `robotics/` est vide. Service sémantique et stock branchés (`SEMANTIC_BACKEND=yahya`) |
 | D-04 | Moyenne | Historique sans recherche ni filtres côté API (CdC §8.1, point 3) : avec la pagination, React ne peut pas filtrer tout l'historique | **Corrigé** : `q`, `status`, `requested_by` (contrat A 1.1) |
-| D-05 | Moyenne | `AnthropicClient` de Soufian inutilisable (voir [README des intégrations](../app/integrations/README.md)) | Ouvert : Soufian |
+| D-05 | Moyenne | `AnthropicClient` de Soufian inutilisable (`temperature` refusée, premier bloc supposé texte) | **Corrigé** par Soufian ; non utilisé, Gemini est retenu |
 | D-06 | Faible | Les codes `reason_code` et les opérations de stock sont provisoires | Ouvert : équipe |
 
 ## 4. Sécurité et fiabilité
@@ -109,7 +109,7 @@ Points vérifiés sans défaut :
 
 Installation, base MySQL et démarrage : [README du backend](../README.md). Avec
 les mocks, une mission atteint `COMPLETED` en moins de 30 secondes. Les autres
-cas sont dans le [README des intégrations](../app/integrations/README.md).
+cas sont dans le [README du backend](../README.md#services-externes-et-mocks).
 
 ## 6. Recette réelle
 

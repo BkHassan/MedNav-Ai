@@ -1,9 +1,17 @@
 @prefix med: <http://mednav.ai/ontology#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# Complète data.ttl sans le modifier : forme accentuée d'un libellé, comme
+# Complète data.ttl sans le modifier : formes accentuées des libellés, comme
 # data.ttl le fait déjà pour « médicament de démonstration ».
-# Sans elle, « dossier de démonstration » donne ITEM_NOT_FOUND.
+# Sans elles, « dossier de démonstration » donne ITEM_NOT_FOUND, et
+# « réception principale » ou « bureau médical » DESTINATION_NOT_FOUND.
+# find_item.rq et find_location.rq lisent skos:altLabel.
 
 med:DossierDemo
     skos:altLabel "dossier de démonstration"@fr .
+
+med:ReceptionPrincipale
+    skos:altLabel "réception principale"@fr .
+
+med:BureauMedicalRestreint
+    skos:altLabel "bureau médical restreint"@fr .

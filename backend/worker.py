@@ -12,11 +12,9 @@ from dotenv import load_dotenv
 from sqlalchemy import text
 
 from app import create_app
-from app.extensions import db
-from app.integrations.services import build_home, build_service
-from app.orchestration.executor import Executor, reset_robot
-from app.orchestration.intake import Intake
-from app.orchestration.stock import settle_stock
+from app.clients import build_home, build_service
+from app.models import db
+from app.orchestration import Executor, Intake, reset_robot, settle_stock
 
 POLL_SECONDS = 1
 

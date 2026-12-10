@@ -20,9 +20,8 @@ from functools import cache
 import pytest
 from sqlalchemy import update
 
-from app.extensions import db
-from app.models import NavigationStatus, UserSession, utc_now
-from app.orchestration.executor import blocking_missions
+from app.models import NavigationStatus, UserSession, db, utc_now
+from app.orchestration import blocking_missions
 
 from .conftest import Worker
 

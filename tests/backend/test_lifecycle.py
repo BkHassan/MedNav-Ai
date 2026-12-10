@@ -5,8 +5,13 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app.extensions import db
-from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable
+from app.contracts import InvalidPayload, ServiceTimeout, ServiceUnavailable
+from app.lifecycle import (
+    InvalidTransition,
+    record_navigation,
+    record_service_error,
+    transition,
+)
 from app.models import (
     Mission,
     MissionEvent,
@@ -14,13 +19,8 @@ from app.models import (
     MissionStep,
     NavigationStatus,
     StepStatus,
+    db,
     utc_now,
-)
-from app.services.lifecycle import (
-    InvalidTransition,
-    record_navigation,
-    record_service_error,
-    transition,
 )
 
 # Written by hand from CdC 6.3, 3.2 and figure 8, not read from the code.

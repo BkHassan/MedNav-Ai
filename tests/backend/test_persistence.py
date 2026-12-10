@@ -5,8 +5,8 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DatabaseError, IntegrityError
 from werkzeug.security import generate_password_hash
 
+from app.missions import get_mission, list_missions
 from app.models import Mission, MissionEvent, MissionStatus, MissionStep, Role, User
-from app.services.missions import get_mission, list_missions
 from worker import WorkerLock
 
 

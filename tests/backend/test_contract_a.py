@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 from app import create_app
-from app.integrations.mocks import MockSemanticService
+from app.mocks import MockSemanticService
 
 from .conftest import ROOT, Worker
 

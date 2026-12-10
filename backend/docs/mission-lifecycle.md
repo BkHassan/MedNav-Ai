@@ -1,7 +1,7 @@
 # Cycle de vie d'une mission
 
 Référence : cahier des charges (CdC) §3.2, §6.3, §7.5 et figure 8. Le code est
-dans `app/services/lifecycle.py`, seul endroit où un statut change.
+dans `app/lifecycle.py`, seul endroit où un statut change.
 
 ## Trois statuts différents
 

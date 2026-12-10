@@ -1,6 +1,6 @@
 import { act, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { POLL_MS } from '../../frontend/src/useMission.js'
+import { POLL_MS } from '../../frontend/src/api.js'
 import { detail, failure, offline, reply, renderApp, steps } from './server.jsx'
 
 const PATH = '/missions/MIS-0001'

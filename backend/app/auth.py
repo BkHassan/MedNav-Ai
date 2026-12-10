@@ -63,25 +63,6 @@ def logout():
     return response
 
 
-def _cookie_options() -> dict:
-    config = current_app.config
-    return {
-        "path": "/api",
-        "httponly": config["SESSION_COOKIE_HTTPONLY"],
-        "samesite": config["SESSION_COOKIE_SAMESITE"],
-        "secure": config["SESSION_COOKIE_SECURE"],
-    }
-
-
-def _user_json(user: User) -> dict:
-    return {
-        "user_id": user.public_id,
-        "username": user.username,
-        "full_name": user.full_name,
-        "role": user.role,
-    }
-
-
 # Checked when the username is unknown, so both cases take the same time.
 _UNUSED_HASH = generate_password_hash(secrets.token_hex())
 
@@ -124,6 +105,25 @@ def log_out(token: str | None) -> None:
     if token:
         db.session.execute(delete(UserSession).where(UserSession.token_hash == _digest(token)))
         db.session.commit()
+
+
+def _cookie_options() -> dict:
+    config = current_app.config
+    return {
+        "path": "/api",
+        "httponly": config["SESSION_COOKIE_HTTPONLY"],
+        "samesite": config["SESSION_COOKIE_SAMESITE"],
+        "secure": config["SESSION_COOKIE_SECURE"],
+    }
+
+
+def _user_json(user: User) -> dict:
+    return {
+        "user_id": user.public_id,
+        "username": user.username,
+        "full_name": user.full_name,
+        "role": user.role,
+    }
 
 
 def _digest(token: str) -> str:

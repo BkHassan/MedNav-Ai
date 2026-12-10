@@ -67,56 +67,6 @@ def detail(mission_id: str):
     }
 
 
-def _summary(mission: Mission) -> dict:
-    return {
-        "mission_id": mission.public_id,
-        "status": mission.status,
-        "is_final": mission.status in FINAL_STATUSES,
-        "reason_code": mission.reason_code,
-        "requested_by": mission.author.public_id,
-        "author_name": mission.author.full_name,
-        "command": mission.command_text,
-        "item_query": mission.item_query,
-        "item_id": mission.item_id,
-        "destination_query": mission.destination_query,
-        "dropoff_zone_id": mission.dropoff_zone_id,
-        "delivered": mission.delivered,
-        "created_at": _iso(mission.created_at),
-        "finished_at": _iso(mission.finished_at),
-    }
-
-
-def _step(step: MissionStep) -> dict:
-    return {
-        "step_id": step.step_id,
-        "order": step.step_order,
-        "type": step.type,
-        "zone_id": step.zone_id,
-        "status": step.status,
-        "navigation_status": step.navigation_status,
-        "started_at": _iso(step.started_at),
-        "finished_at": _iso(step.finished_at),
-    }
-
-
-def _event(event: MissionEvent) -> dict:
-    return {
-        "type": event.type,
-        "source": event.source,
-        "from_status": event.from_status,
-        "to_status": event.to_status,
-        "reason_code": event.reason_code,
-        "step_id": event.step_id,
-        # Technical details of service errors stay in MySQL.
-        "message": None if event.type == SERVICE_ERROR else event.message,
-        "created_at": _iso(event.created_at),
-    }
-
-
-def _iso(value: datetime | None) -> str | None:
-    return value and value.isoformat()
-
-
 def create_mission(author: User, command: str, key: str | None = None) -> tuple[Mission, bool]:
     """Save a CREATED mission; the worker takes over from there.
 
@@ -202,6 +152,56 @@ def get_mission(public_id: str) -> Mission | None:
     )
     # Only the canonical spelling is valid: not "1" nor "MIS-1".
     return mission if mission and mission.public_id == public_id else None
+
+
+def _summary(mission: Mission) -> dict:
+    return {
+        "mission_id": mission.public_id,
+        "status": mission.status,
+        "is_final": mission.status in FINAL_STATUSES,
+        "reason_code": mission.reason_code,
+        "requested_by": mission.author.public_id,
+        "author_name": mission.author.full_name,
+        "command": mission.command_text,
+        "item_query": mission.item_query,
+        "item_id": mission.item_id,
+        "destination_query": mission.destination_query,
+        "dropoff_zone_id": mission.dropoff_zone_id,
+        "delivered": mission.delivered,
+        "created_at": _iso(mission.created_at),
+        "finished_at": _iso(mission.finished_at),
+    }
+
+
+def _step(step: MissionStep) -> dict:
+    return {
+        "step_id": step.step_id,
+        "order": step.step_order,
+        "type": step.type,
+        "zone_id": step.zone_id,
+        "status": step.status,
+        "navigation_status": step.navigation_status,
+        "started_at": _iso(step.started_at),
+        "finished_at": _iso(step.finished_at),
+    }
+
+
+def _event(event: MissionEvent) -> dict:
+    return {
+        "type": event.type,
+        "source": event.source,
+        "from_status": event.from_status,
+        "to_status": event.to_status,
+        "reason_code": event.reason_code,
+        "step_id": event.step_id,
+        # Technical details of service errors stay in MySQL.
+        "message": None if event.type == SERVICE_ERROR else event.message,
+        "created_at": _iso(event.created_at),
+    }
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value and value.isoformat()
 
 
 def _same_request(author_id: int, key: str | None, command: str) -> Mission | None:

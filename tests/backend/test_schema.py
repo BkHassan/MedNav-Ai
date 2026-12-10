@@ -48,14 +48,6 @@ def test_seed_passwords_are_hashed_and_documented():
     assert all(check_password_hash(h, "MedNav-dev-2026") for h in hashes)
 
 
-def test_password_is_stored_hashed():
-    user = User()
-    user.set_password("secret")
-    assert "secret" not in user.password_hash
-    assert user.check_password("secret")
-    assert not user.check_password("Secret")
-
-
 def test_public_identifiers_follow_contract_a():
     assert User(id=4).public_id == "USR-004"
     assert Mission(id=1).public_id == "MIS-0001"

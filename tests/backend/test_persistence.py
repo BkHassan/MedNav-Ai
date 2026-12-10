@@ -3,6 +3,7 @@
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DatabaseError, IntegrityError
+from werkzeug.security import generate_password_hash
 
 from app.models import Mission, MissionEvent, MissionStatus, MissionStep, Role, User
 from app.services.missions import get_mission, list_missions
@@ -15,8 +16,12 @@ def nurse(session):
 
 
 def add_user(session, username, role=Role.STANDARD):
-    user = User(username=username, full_name=username.title(), role=role)
-    user.set_password("secret")
+    user = User(
+        username=username,
+        full_name=username.title(),
+        role=role,
+        password_hash=generate_password_hash("secret"),
+    )
     session.add(user)
     session.commit()
     return user

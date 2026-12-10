@@ -4,8 +4,6 @@ His modules import each other by bare name, so their folder goes on sys.path,
 last, and only if the configuration chooses them.
 """
 
-import json
-import logging
 import os
 import sys
 from importlib import import_module
@@ -17,8 +15,6 @@ from .base import ServiceTimeout, ServiceUnavailable, read_payload
 from .llm import ParsedCommand
 from .planner import Plan, verify_plan
 from .semantic import Location, SemanticResponse
-
-logger = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parents[3] / "intelligence"
 DEFAULT_TIMEOUT = 20  # seconds for one call to the LLM
@@ -44,21 +40,7 @@ class IntelligenceParser:
             cause = error.__context__  # his parser hides the original error there
             failure = ServiceTimeout if isinstance(cause, requests.Timeout) else ServiceUnavailable
             raise failure(type(cause).__name__) from error
-
-        # clarification_question is not in contract B.
-        answer = parsed.model_dump(mode="json", exclude={"clarification_question"})
-        for name in ("item_query", "destination_query"):
-            answer[name] = answer[name] or None
-        if answer["intent"] == "unsupported":
-            # Not in contract B either, where an unresolved command needs clarification.
-            logger.info("command outside deliveries")
-            answer = {
-                "intent": "deliver",
-                "item_query": None,
-                "destination_query": None,
-                "needs_clarification": True,
-            }
-        return read_payload(ParsedCommand, json.dumps(answer))
+        return read_payload(ParsedCommand, parsed.model_dump_json())
 
 
 class _Timed:

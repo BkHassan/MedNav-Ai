@@ -13,7 +13,7 @@ import requests
 
 from .base import ServiceTimeout, ServiceUnavailable, read_payload
 from .llm import ParsedCommand
-from .planner import Plan, verify_plan
+from .planner import Plan
 from .semantic import Location, SemanticResponse
 
 FOLDER = Path(__file__).resolve().parents[3] / "intelligence"
@@ -83,4 +83,4 @@ class IntelligencePlanner:
             self._schemas.Location(**home.model_dump()),
             mission_id,
         )
-        return verify_plan(read_payload(Plan, plan.model_dump_json()), mission_id, verified, home)
+        return read_payload(Plan, plan.model_dump_json())

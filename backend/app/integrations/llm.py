@@ -1,6 +1,6 @@
 """Contract B: the LLM turns a French command into words, nothing more."""
 
-from typing import Literal, Protocol
+from typing import Literal
 
 from pydantic import model_validator
 
@@ -19,7 +19,3 @@ class ParsedCommand(Contract):
             raise ValueError("item and destination are required without clarification")
         return self
 
-
-class CommandParser(Protocol):
-    def parse(self, command: str) -> ParsedCommand:
-        """Raises ServiceError."""

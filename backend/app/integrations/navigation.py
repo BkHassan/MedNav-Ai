@@ -1,6 +1,6 @@
 """Contract D: navigation goals sent to the internal ROS Bridge."""
 
-from typing import Annotated, Protocol
+from typing import Annotated
 
 from pydantic import Field
 
@@ -23,15 +23,3 @@ class GoalState(Contract):
     goal_id: Code
     status: Annotated[NavigationStatus, Field(strict=False)]
 
-
-class NavigationBridge(Protocol):
-    """Neither method waits for the robot: the caller polls get_goal.
-
-    PROVISIONAL: polling or callback is still to be agreed with Mohammed.
-    """
-
-    def send_goal(self, goal: NavigationGoal) -> GoalState:
-        """Raises ServiceError."""
-
-    def get_goal(self, goal_id: str) -> GoalState:
-        """Raises ServiceError."""

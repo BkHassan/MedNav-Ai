@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from app import create_app
 from app.extensions import db
-from app.integrations.services import build_home, require_service
+from app.integrations.services import build_home, build_service
 from app.orchestration.executor import Executor, reset_robot
 from app.orchestration.intake import Intake
 from app.orchestration.stock import settle_stock
@@ -57,15 +57,16 @@ def main() -> None:
         sys.exit(__doc__)
 
     backends = app.config["BACKENDS"]
-    stock = require_service("stock", backends)
+    stock = build_service("stock", backends, required=True)
     intake = Intake(
-        parser=require_service("llm", backends),
-        semantic=require_service("semantic", backends),
-        planner=require_service("planner", backends),
+        parser=build_service("llm", backends, required=True),
+        semantic=build_service("semantic", backends, required=True),
+        planner=build_service("planner", backends, required=True),
         stock=stock,
         home=build_home(backends),
     )
-    executor = Executor(require_service("navigation", backends), app.config["NAVIGATION_TIMEOUT"])
+    bridge = build_service("navigation", backends, required=True)
+    executor = Executor(bridge, app.config["NAVIGATION_TIMEOUT"])
 
     with app.app_context():
         lock = WorkerLock()
@@ -81,7 +82,7 @@ def main() -> None:
     stop = threading.Event()
     # Interpreting a command can take long: it must not delay robot tracking.
     threading.Thread(target=_loop, args=(app, intake.run_once, stop), daemon=True).start()
-    app.logger.info("worker started with %s", backends)
+    app.logger.info("worker started with %s", backends, required=True)
     try:
         _loop(app, execute, stop)
     except KeyboardInterrupt:

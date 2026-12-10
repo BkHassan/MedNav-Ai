@@ -16,6 +16,7 @@ from app.integrations.mocks import (
     MockStockService,
 )
 from app.integrations.navigation import GoalState, NavigationGoal
+from app.integrations.planner import verify_plan
 from app.integrations.semantic import SemanticResponse
 from app.integrations.services import IMPLEMENTATIONS, build_service
 from app.models import NavigationStatus, Role
@@ -199,7 +200,7 @@ def test_plan_with_an_unverified_place_is_refused():
     for bad in (moved, reordered, incomplete, other_mission):
         planner.reply_with(bad)
         with pytest.raises(InvalidPayload, match="Plan"):
-            planner.build_plan("MIS-0001", VERIFIED, HOME)
+            verify_plan(planner.build_plan("MIS-0001", VERIFIED, HOME), "MIS-0001", VERIFIED, HOME)
 
 
 # --- Contract E: stock (provisional operations, see backend/docs/semantic-service.md)

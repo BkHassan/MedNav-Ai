@@ -6,16 +6,15 @@ nothing here has a side effect except the reservation, which is idempotent.
 
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
 from ..integrations.base import ServiceError
-from ..integrations.llm import CommandParser
-from ..integrations.planner import MissionPlanner, Plan, verify_plan
-from ..integrations.semantic import Location, SemanticService
-from ..integrations.stock import StockService
+from ..integrations.planner import Plan, verify_plan
+from ..integrations.semantic import Location
 from ..models import Mission, MissionStatus, MissionStep
 from ..services.lifecycle import (
     LLM,
@@ -39,10 +38,14 @@ PENDING = (MissionStatus.CREATED, MissionStatus.INTERPRETING, MissionStatus.VALI
 
 @dataclass
 class Intake:
-    parser: CommandParser
-    semantic: SemanticService
-    planner: MissionPlanner
-    stock: StockService
+    """Each service raises ServiceError when it gives no usable answer."""
+
+    parser: Any  # parse(command) -> ParsedCommand
+    # check(role, item_query, destination_query, user_id) -> SemanticResponse.
+    # The role and user_id come from the session, never from React.
+    semantic: Any
+    planner: Any  # build_plan(mission_id, verified, home) -> Plan
+    stock: Any  # reserve, release, commit: idempotent by mission_id, one unit each
     home: Location
 
     def run_once(self) -> bool:

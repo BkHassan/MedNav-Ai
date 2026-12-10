@@ -8,12 +8,13 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select
 
 from ..extensions import db
 from ..integrations.base import InvalidPayload, ServiceError
-from ..integrations.navigation import NavigationBridge, NavigationGoal
+from ..integrations.navigation import NavigationGoal
 from ..integrations.semantic import Pose
 from ..models import Mission, MissionEvent, MissionStatus, MissionStep, StepStatus, utc_now
 from ..services.lifecycle import (
@@ -44,7 +45,10 @@ PHASES = {
 
 @dataclass
 class Executor:
-    bridge: NavigationBridge
+    # send_goal(goal) and get_goal(goal_id) -> GoalState. Neither waits for the
+    # robot: get_goal is polled. PROVISIONAL: polling or callback is still to be
+    # agreed with Mohammed.
+    bridge: Any
     navigation_timeout: timedelta  # for one step
     now: Callable[[], datetime] = utc_now
 

@@ -10,7 +10,7 @@ from sqlalchemy.engine import make_url
 
 from app import create_app
 from app.extensions import db
-from app.integrations.services import build_home, require_service
+from app.integrations.services import build_home, build_service
 from app.orchestration.executor import Executor
 from app.orchestration.intake import Intake
 from app.orchestration.stock import settle_stock
@@ -33,7 +33,7 @@ class Worker:
     """The worker's own code for the configured services, one round at a time."""
 
     def __init__(self, app, backends):
-        service = {name: require_service(name, backends) for name in (*backends, "stock")}
+        service = {name: build_service(name, backends, True) for name in (*backends, "stock")}
         self.app, self.bridge, self.stock = app, service["navigation"], service["stock"]
         self.intake = Intake(
             service["llm"], service["semantic"], service["planner"], self.stock, build_home(backends)

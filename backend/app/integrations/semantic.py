@@ -1,12 +1,10 @@
 """Contract C: item, permission, stock and verified poses."""
 
-from typing import Literal, Protocol
+from typing import Literal
 
 from pydantic import Field, model_validator
 
-from ..models import Role
 from .base import Code, Contract, Name
-from .inventory import InventoryReader
 
 
 class Pose(Contract):
@@ -44,13 +42,3 @@ class SemanticResponse(Contract):
                 raise ValueError("an accepted request is complete and has no refusal code")
         return self
 
-
-class SemanticService(InventoryReader, Protocol):
-    def check(
-        self, role: Role, item_query: str, destination_query: str, user_id: str = ""
-    ) -> SemanticResponse:
-        """Raises ServiceError. `role` and `user_id` come from the session, never from React.
-
-        Contract C defines the response only; the request follows Yahya's
-        contracts/semantic_request.schema.json.
-        """

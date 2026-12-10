@@ -10,8 +10,12 @@ bp = Blueprint("inventory", __name__)
 @bp.get("")
 @login_required
 def inventory():
+    reader = current_app.extensions["inventory"]
+    unavailable = ApiError(503, "INVENTORY_UNAVAILABLE", "The inventory is unavailable.")
+    if reader is None:
+        raise unavailable
     try:
-        items = current_app.extensions["inventory"].list_items()
+        items = reader.list_items()
     except ServiceError:
-        raise ApiError(503, "INVENTORY_UNAVAILABLE", "The inventory is unavailable.") from None
+        raise unavailable from None
     return {"items": [item.model_dump() for item in items]}

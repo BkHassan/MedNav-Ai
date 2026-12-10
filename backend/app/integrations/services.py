@@ -20,24 +20,21 @@ IMPLEMENTATIONS = {
 }
 
 
-def build_service(name: str, backends: Mapping[str, str]):
-    """Return the configured implementation, or None if there is none."""
+def build_service(name: str, backends: Mapping[str, str], required: bool = False):
+    """Return the configured implementation, or None if there is none.
+
+    The worker needs every service: it passes required=True.
+    """
     setting = "semantic" if name == "stock" else name
     backend = backends.get(setting)
     if not backend:
+        if required:
+            raise ValueError(f"the worker needs the {name} service: see .env.example")
         return None
     if backend not in IMPLEMENTATIONS[name]:
         known = ", ".join(IMPLEMENTATIONS[name])
         raise ValueError(f"{setting.upper()}_BACKEND must be one of: {known}; not {backend!r}")
     return IMPLEMENTATIONS[name][backend]()
-
-
-def require_service(name: str, backends: Mapping[str, str]):
-    """Like build_service, for the worker, which needs every service."""
-    service = build_service(name, backends)
-    if service is None:
-        raise ValueError(f"the worker needs the {name} service: see .env.example")
-    return service
 
 
 def build_home(backends: Mapping[str, str]) -> Location:

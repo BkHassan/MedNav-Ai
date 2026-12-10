@@ -11,7 +11,6 @@ from sqlalchemy import or_, select
 
 from ..extensions import db
 from ..integrations.base import ServiceError
-from ..integrations.stock import StockService
 from ..models import Mission, MissionEvent, MissionStatus
 from ..services.lifecycle import STOCK, add_event, record_service_error
 
@@ -24,7 +23,7 @@ STOCK_RELEASED = "STOCK_RELEASED"
 STOCK_COMMITTED = "STOCK_COMMITTED"
 
 
-def settle_stock(stock: StockService) -> None:
+def settle_stock(stock) -> None:
     """Commit or release what is due. Failures are retried at the next call."""
     requested = Mission.events.any(MissionEvent.type == STOCK_REQUESTED)
     settled = Mission.events.any(

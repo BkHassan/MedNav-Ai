@@ -21,6 +21,7 @@ from .semantic import Location, SemanticResponse
 logger = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parents[3] / "intelligence"
+DEFAULT_TIMEOUT = 20  # seconds for one call to the LLM
 
 
 def _load(module: str):
@@ -60,12 +61,34 @@ class IntelligenceParser:
         return read_payload(ParsedCommand, json.dumps(answer))
 
 
-def ollama_parser() -> IntelligenceParser:
-    """Each call to Ollama has the 30 s timeout of llm_clients.py."""
-    model = os.environ.get("LLM_MODEL", "").strip()
-    if not model:
-        raise ValueError("LLM_BACKEND=ollama needs LLM_MODEL (see .env.example)")
-    return IntelligenceParser(_load("llm_clients").OllamaClient(model))
+class _Timed:
+    """Gives each call of `client` the timeout of LLM_TIMEOUT."""
+
+    def __init__(self, client, seconds: float):
+        self._client, self._seconds = client, seconds
+
+    def complete(self, system: str, user: str) -> str:
+        return self._client.complete(system, user, timeout=self._seconds)
+
+
+def _timeout() -> float:
+    raw = os.environ.get("LLM_TIMEOUT", "").strip() or str(DEFAULT_TIMEOUT)
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = 0
+    if not 0 < seconds <= 300:
+        raise ValueError("LLM_TIMEOUT must be a number of seconds between 0 and 300")
+    return seconds
+
+
+def gemini_parser() -> IntelligenceParser:
+    """GeminiClient of llm_clients.py reads GEMINI_API_KEY and GEMINI_MODEL."""
+    try:
+        client = _load("llm_clients").GeminiClient()
+    except ValueError:
+        raise ValueError("LLM_BACKEND=gemini needs GEMINI_API_KEY and GEMINI_MODEL") from None
+    return IntelligenceParser(_Timed(client, _timeout()))
 
 
 class IntelligencePlanner:

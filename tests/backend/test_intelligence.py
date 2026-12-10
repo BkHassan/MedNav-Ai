@@ -1,17 +1,20 @@
 """Soufian's real parser and planner behind the backend interfaces.
 
-The LLM is replaced by scripted answers, except in the last test, which needs
-Ollama and runs only if TEST_LLM_MODEL names a pulled model.
+The LLM is replaced by scripted answers, except in the last test, which calls
+Gemini and runs only if TEST_LLM_MODEL names a Gemini model. It reads
+GEMINI_API_KEY from the environment, or else from .env.
 """
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 import requests
+from dotenv import dotenv_values
 
 from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable
-from app.integrations.intelligence import IntelligenceParser, IntelligencePlanner, ollama_parser
+from app.integrations.intelligence import IntelligenceParser, IntelligencePlanner, gemini_parser
 from app.integrations.mocks import (
     HOME,
     MockMissionPlanner,
@@ -22,6 +25,7 @@ from app.integrations.services import build_service
 from app.models import Role
 from app.orchestration.intake import Intake
 
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 KIT = "Apporte un kit de pansement à la salle 204"
 CONTRACT_B = {
     "intent": "deliver",
@@ -183,27 +187,90 @@ def test_changed_planner_output_is_refused(monkeypatch):
 
 def test_configuration_selects_the_real_code(monkeypatch):
     assert isinstance(build_service("planner", {"planner": "intelligence"}), IntelligencePlanner)
-    monkeypatch.delenv("LLM_MODEL", raising=False)
-    with pytest.raises(ValueError, match="LLM_MODEL"):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_MODEL", "some-model")
+    with pytest.raises(ValueError, match="GEMINI_API_KEY and GEMINI_MODEL"):
+        build_service("llm", {"llm": "gemini"})
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    assert isinstance(build_service("llm", {"llm": "gemini"}), IntelligenceParser)
+
+
+def test_ollama_is_no_longer_offered():
+    with pytest.raises(ValueError, match="must be one of: mock, gemini"):
         build_service("llm", {"llm": "ollama"})
-    monkeypatch.setenv("LLM_MODEL", "some-model")
-    assert isinstance(build_service("llm", {"llm": "ollama"}), IntelligenceParser)
 
 
-def test_ollama_call_has_a_timeout(monkeypatch):
+def gemini_reply(text):
+    response = requests.Response()
+    response.status_code = 200
+    response._content = json.dumps(
+        {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+    ).encode()
+    return response
+
+
+@pytest.mark.parametrize(("setting", "seconds"), [(None, 20), ("7.5", 7.5)])
+def test_gemini_call_has_a_timeout_and_keeps_the_key_out_of_the_url(
+    monkeypatch, setting, seconds
+):
     sent = {}
 
     def post(url, **options):
         sent.update(options, url=url)
+        return gemini_reply(json.dumps(LLM_ANSWER))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "some-model")
+    if setting is None:
+        monkeypatch.delenv("LLM_TIMEOUT", raising=False)
+    else:
+        monkeypatch.setenv("LLM_TIMEOUT", setting)
+    monkeypatch.setattr(requests, "post", post)
+    assert gemini_parser().parse(KIT).model_dump() == CONTRACT_B
+    assert sent["timeout"] == seconds
+    assert sent["url"].endswith("/models/some-model:generateContent")
+    assert "fake-key" not in sent["url"]
+    assert sent["headers"] == {"x-goog-api-key": "fake-key"}
+
+
+@pytest.mark.parametrize("setting", ["abc", "0", "-3", "301"])
+def test_a_wrong_llm_timeout_is_refused(monkeypatch, setting):
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "some-model")
+    monkeypatch.setenv("LLM_TIMEOUT", setting)
+    with pytest.raises(ValueError, match="LLM_TIMEOUT"):
+        gemini_parser()
+
+
+@pytest.mark.parametrize(
+    ("answer", "failure"),
+    [
+        (requests.ReadTimeout(), ServiceTimeout),
+        (requests.ConnectionError(), ServiceUnavailable),
+        ("blocked", ServiceUnavailable),  # no candidates: prompt refused by Gemini
+        ("http-403", ServiceUnavailable),  # wrong key, or model not allowed
+    ],
+)
+def test_gemini_failures_reach_the_backend_errors(monkeypatch, answer, failure):
+    def post(url, **options):
+        if isinstance(answer, Exception):
+            raise answer
         response = requests.Response()
-        response.status_code = 200
-        response._content = json.dumps({"message": {"content": json.dumps(LLM_ANSWER)}}).encode()
+        response.url = url
+        if answer == "blocked":
+            response.status_code = 200
+            response._content = json.dumps({"promptFeedback": {"blockReason": "SAFETY"}}).encode()
+        else:
+            response.status_code = 403
+            response._content = b"{}"
         return response
 
-    monkeypatch.setenv("LLM_MODEL", "some-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "some-model")
     monkeypatch.setattr(requests, "post", post)
-    assert ollama_parser().parse(KIT).model_dump() == CONTRACT_B
-    assert (sent["timeout"], sent["json"]["model"]) == (30, "some-model")
+    with pytest.raises(failure) as error:
+        gemini_parser().parse(KIT)
+    assert "fake-key" not in str(error.value)
 
 
 # --- Whole intake
@@ -261,8 +328,12 @@ def test_intake_with_the_real_parser_and_planner(api, log_in, replies, status, r
     ],
 )
 def test_french_commands_with_a_real_llm(monkeypatch, command, item, place):
-    monkeypatch.setenv("LLM_MODEL", os.environ["TEST_LLM_MODEL"])
-    answer = ollama_parser().parse(command)
+    key = os.environ.get("GEMINI_API_KEY") or dotenv_values(ENV_FILE).get("GEMINI_API_KEY")
+    if not key:
+        pytest.skip("GEMINI_API_KEY is neither in the environment nor in .env")
+    monkeypatch.setenv("GEMINI_API_KEY", key)
+    monkeypatch.setenv("GEMINI_MODEL", os.environ["TEST_LLM_MODEL"])
+    answer = gemini_parser().parse(command)
     assert answer.needs_clarification is (item is None)
     if item:
         assert item in answer.item_query.lower()

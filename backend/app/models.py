@@ -3,12 +3,13 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
+from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import Enum, ForeignKey, Text, UniqueConstraint, event, false, true
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
-from .extensions import db
+db = SQLAlchemy()
 
 
 class Role(StrEnum):

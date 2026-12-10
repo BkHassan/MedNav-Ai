@@ -2,9 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
-from app.extensions import db
-from app.models import MissionStatus, MissionStep
-from app.services.missions import get_mission
+from app.missions import get_mission
+from app.models import MissionStatus, MissionStep, db
 
 COMMAND = {"command": "Apporte un kit de pansement a la salle 204"}
 

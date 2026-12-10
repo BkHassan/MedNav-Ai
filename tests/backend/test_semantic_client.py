@@ -7,10 +7,9 @@ from urllib.error import URLError
 import pytest
 import requests
 
-from app.integrations import semantic_client
-from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable
-from app.integrations.semantic_client import YahyaSemanticService, YahyaStockService
-from app.integrations.services import build_service
+from app import clients
+from app.clients import YahyaSemanticService, YahyaStockService, build_service
+from app.contracts import InvalidPayload, ServiceTimeout, ServiceUnavailable
 from app.models import Role
 
 # Answers in the shape of semantic_service.resolve_request (commit 77f7503)
@@ -61,7 +60,7 @@ class FakeYahya:
 @pytest.fixture
 def yahya(monkeypatch):
     fake = FakeYahya()
-    monkeypatch.setattr(semantic_client, "_load", lambda name: fake)
+    monkeypatch.setattr(clients, "_load", lambda folder, name: fake)
     return fake
 
 
@@ -123,7 +122,7 @@ def test_rdflib_hides_a_timeout_in_the_context(yahya):
 
 
 def test_slow_fuseki_is_a_timeout(yahya, monkeypatch):
-    monkeypatch.setattr(semantic_client, "TIMEOUT", 0.05)
+    monkeypatch.setattr(clients, "SEMANTIC_TIMEOUT", 0.05)
     yahya.delay = 1
     started = time.monotonic()
     with pytest.raises(ServiceTimeout):
@@ -177,7 +176,7 @@ class FakeStock:
 
 def test_stock_operations_are_passed_on(monkeypatch):
     fake = FakeStock()
-    monkeypatch.setattr(semantic_client, "_load", lambda name: fake)
+    monkeypatch.setattr(clients, "_load", lambda folder, name: fake)
     stock = YahyaStockService()
     assert stock.reserve("MIS-0001", "kit_pansement") is True
     stock.release("MIS-0001")
@@ -192,19 +191,19 @@ def test_stock_operations_are_passed_on(monkeypatch):
     [(requests.ConnectionError(), ServiceUnavailable), (requests.ReadTimeout(), ServiceTimeout)],
 )
 def test_stock_errors_become_service_errors(monkeypatch, error, expected):
-    monkeypatch.setattr(semantic_client, "_load", lambda name: FakeStock(error))
+    monkeypatch.setattr(clients, "_load", lambda folder, name: FakeStock(error))
     with pytest.raises(expected):
         YahyaStockService().reserve("MIS-0001", "kit_pansement")
 
 
 def test_inventory_is_validated(monkeypatch):
-    monkeypatch.setattr(semantic_client, "_load", lambda name: FakeStock())
+    monkeypatch.setattr(clients, "_load", lambda folder, name: FakeStock())
     items = YahyaSemanticService().list_items()
     assert [(i.item_id, i.quantity, i.reserved) for i in items] == [("kit_pansement", 15, 2)]
 
 
 def test_selected_with_semantic_backend(monkeypatch):
-    monkeypatch.setattr(semantic_client, "_load", lambda name: FakeStock())
+    monkeypatch.setattr(clients, "_load", lambda folder, name: FakeStock())
     backends = {"semantic": "yahya"}
     assert isinstance(build_service("semantic", backends), YahyaSemanticService)
     assert isinstance(build_service("stock", backends), YahyaStockService)

@@ -13,18 +13,16 @@ import pytest
 import requests
 from dotenv import dotenv_values
 
-from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable
-from app.integrations.intelligence import IntelligenceParser, IntelligencePlanner, gemini_parser
-from app.integrations.mocks import (
+from app.clients import IntelligenceParser, IntelligencePlanner, build_service, gemini_parser
+from app.contracts import InvalidPayload, ServiceTimeout, ServiceUnavailable, verify_plan
+from app.mocks import (
     HOME,
     MockMissionPlanner,
     MockSemanticService,
     MockStockService,
 )
-from app.integrations.planner import verify_plan
-from app.integrations.services import build_service
 from app.models import Role
-from app.orchestration.intake import Intake
+from app.orchestration import Intake
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 KIT = "Apporte un kit de pansement à la salle 204"

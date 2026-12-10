@@ -9,11 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app import create_app
-from app.extensions import db
-from app.integrations.services import build_home, build_service
-from app.orchestration.executor import Executor
-from app.orchestration.intake import Intake
-from app.orchestration.stock import settle_stock
+from app.clients import build_home, build_service
+from app.models import db
+from app.orchestration import Executor, Intake, settle_stock
 
 ROOT = Path(__file__).resolve().parents[2]
 

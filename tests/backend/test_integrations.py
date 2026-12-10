@@ -5,9 +5,19 @@ import json
 import pytest
 
 from app import create_app
+from app.clients import IMPLEMENTATIONS, build_service
 from app.config import ConfigError, load_config
-from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable, read_payload
-from app.integrations.mocks import (
+from app.contracts import (
+    GoalState,
+    InvalidPayload,
+    NavigationGoal,
+    SemanticResponse,
+    ServiceTimeout,
+    ServiceUnavailable,
+    read_payload,
+    verify_plan,
+)
+from app.mocks import (
     HOME,
     MockCommandParser,
     MockMissionPlanner,
@@ -15,10 +25,6 @@ from app.integrations.mocks import (
     MockSemanticService,
     MockStockService,
 )
-from app.integrations.navigation import GoalState, NavigationGoal
-from app.integrations.planner import verify_plan
-from app.integrations.semantic import SemanticResponse
-from app.integrations.services import IMPLEMENTATIONS, build_service
 from app.models import NavigationStatus, Role
 
 ACCEPTED, RUNNING, SUCCEEDED, FAILED, CANCELED = NavigationStatus

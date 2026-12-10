@@ -8,11 +8,17 @@ from functools import cache
 import pytest
 import requests
 
-from app.extensions import db
-from app.integrations.base import ServiceTimeout, ServiceUnavailable
-from app.integrations import semantic_client
-from app.integrations.intelligence import IntelligenceParser, IntelligencePlanner
-from app.integrations.mocks import (
+from app import clients
+from app.clients import (
+    IntelligenceParser,
+    IntelligencePlanner,
+    YahyaSemanticService,
+    YahyaStockService,
+)
+from app.contracts import GoalState, ServiceTimeout, ServiceUnavailable
+from app.lifecycle import InvalidTransition, transition
+from app.missions import get_mission
+from app.mocks import (
     HOME,
     MockCommandParser,
     MockMissionPlanner,
@@ -20,14 +26,8 @@ from app.integrations.mocks import (
     MockSemanticService,
     MockStockService,
 )
-from app.integrations.navigation import GoalState
-from app.integrations.semantic_client import YahyaSemanticService, YahyaStockService
-from app.models import MissionStatus, NavigationStatus, utc_now
-from app.services.lifecycle import InvalidTransition, transition
-from app.orchestration.executor import Executor, reset_robot
-from app.orchestration.intake import Intake
-from app.orchestration.stock import settle_stock
-from app.services.missions import get_mission
+from app.models import MissionStatus, NavigationStatus, db, utc_now
+from app.orchestration import Executor, Intake, reset_robot, settle_stock
 
 KIT = "Apporte un kit de pansement à la salle 204"
 DRUG = "Apporte un médicament de démonstration à la salle 204"
@@ -390,7 +390,7 @@ def test_crash_after_the_reservation_does_not_reserve_twice(hospital, monkeypatc
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr("app.orchestration.intake._save_steps", crash)
+        patch.setattr("app.orchestration._save_steps", crash)
         with pytest.raises(KeyboardInterrupt):
             hospital.take_in()
     assert hospital.see(mission_id)["status"] == "VALIDATING"
@@ -536,11 +536,11 @@ def real_modules(hospital):
     dataset = os.environ.get("FUSEKI_TEST_DATASET", "").rstrip("/")
     if not dataset:
         pytest.skip("FUSEKI_TEST_DATASET is not set")
-    if not (semantic_client.FOLDER / "semantic_service.py").exists():
+    if not (clients.SEMANTIC_FOLDER / "semantic_service.py").exists():
         pytest.skip("semantic/ has no service yet")
-    stock_module = semantic_client._load("stock_service")
+    stock_module = clients._load(clients.SEMANTIC_FOLDER, "stock_service")
     turtle = b"".join(
-        (semantic_client.FOLDER / path).read_bytes() + b"\n"
+        (clients.SEMANTIC_FOLDER / path).read_bytes() + b"\n"
         for path in ("ontology/ontology.ttl", "data/data.ttl", "data/synonymes.ttl")
     )
     headers = {"Content-Type": "text/turtle;charset=utf-8"}

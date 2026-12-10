@@ -2,10 +2,9 @@
 
 import pytest
 
-from app import create_app
-from app.integrations.inventory import InventoryItem
+from app import auth, create_app, missions
+from app.contracts import InventoryItem
 from app.models import Role, User
-from app.services import auth, missions
 
 PUBLIC = {"auth.login", "auth.logout", "static"}
 

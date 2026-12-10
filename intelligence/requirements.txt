@@ -1,0 +1,5 @@
+pydantic==2.14.4
+requests==2.34.2
+pytest==9.2.0
+# optionnel, seulement pour AnthropicClient :
+# anthropic

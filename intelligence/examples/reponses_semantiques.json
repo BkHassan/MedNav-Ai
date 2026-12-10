@@ -1,0 +1,90 @@
+{
+  "_source": "Formes de semantic/semantic_service.py (branche feat/yahya-semantic, 77f7503) et poses du Guide d'intégration v1.1 §04. Coordonnées fictives (CdC 7.4).",
+  "materiel_autorise": {
+    "allowed": true,
+    "available": true,
+    "item_id": "kit_pansement",
+    "quantity": 1,
+    "pickup": {
+      "zone_id": "stock",
+      "frame": "map",
+      "x": 2.0,
+      "y": 3.0,
+      "yaw": 0.0
+    },
+    "dropoff": {
+      "zone_id": "salle_204",
+      "frame": "map",
+      "x": 8.0,
+      "y": 4.0,
+      "yaw": 1.57
+    },
+    "reason_code": null
+  },
+  "medicament_standard": {
+    "allowed": false,
+    "available": true,
+    "item_id": "medicament",
+    "quantity": 1,
+    "pickup": null,
+    "dropoff": null,
+    "reason_code": "NOT_AUTHORIZED"
+  },
+  "stock_insuffisant": {
+    "allowed": true,
+    "available": false,
+    "item_id": "kit_pansement",
+    "quantity": 1000,
+    "pickup": null,
+    "dropoff": null,
+    "reason_code": "OUT_OF_STOCK"
+  },
+  "destination_inconnue": {
+    "allowed": true,
+    "available": true,
+    "item_id": "kit_pansement",
+    "quantity": 1,
+    "pickup": null,
+    "dropoff": null,
+    "reason_code": "DESTINATION_NOT_FOUND"
+  },
+  "medicament_majeure_sans_pose": {
+    "allowed": true,
+    "available": true,
+    "item_id": "medicament",
+    "quantity": 1,
+    "pickup": null,
+    "dropoff": null,
+    "reason_code": "POSE_NOT_FOUND"
+  },
+  "article_introuvable": {
+    "allowed": false,
+    "available": false,
+    "item_id": null,
+    "quantity": 1,
+    "pickup": null,
+    "dropoff": null,
+    "reason_code": "ITEM_NOT_FOUND"
+  },
+  "dossier_majeure": {
+    "allowed": true,
+    "available": true,
+    "item_id": "dossier_demo",
+    "quantity": 1,
+    "pickup": {
+      "zone_id": "reception_principale",
+      "frame": "map",
+      "x": 4.0,
+      "y": 3.0,
+      "yaw": 0.0
+    },
+    "dropoff": {
+      "zone_id": "bureau_medical_restreint",
+      "frame": "map",
+      "x": 6.0,
+      "y": 4.0,
+      "yaw": 1.57
+    },
+    "reason_code": null
+  }
+}

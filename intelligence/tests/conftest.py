@@ -10,7 +10,7 @@ sys.path.insert(0, str(FOLDER))
 
 
 class ScriptedLLM:
-    """Stands in for OllamaClient / GeminiClient: complete(system, user) -> str."""
+    """Stands in for GeminiClient: complete(system, user) -> str."""
 
     def __init__(self, *replies):
         self.replies, self.received = list(replies), []

@@ -8,7 +8,6 @@ Commande : `py intelligence/evaluate.py <fournisseur> [modèle]`
 | Configuration | Correctes | Erreurs LLM | Latence moyenne | Coût / confidentialité |
 |---|---|---|---|---|
 | Gemini — modèle à préciser | non mesuré | non mesuré | non mesuré | API hébergée, clé requise |
-| Ollama — modèle à préciser | non mesuré | non mesuré | non mesuré | local, gratuit, données sur la machine |
 
 ## Erreurs observées
 

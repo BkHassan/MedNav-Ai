@@ -1,8 +1,7 @@
 """Compare LLM configurations on examples/commandes.json (CdC 8.2.1, 11.1).
 
 From the repository root, with the keys in the environment (never in Git):
-    py intelligence/evaluate.py gemini
-    py intelligence/evaluate.py ollama <model>
+    py intelligence/evaluate.py gemini [model]
 Prints a Markdown table to copy into RAPPORT_LLM.md.
 """
 import json, sys, time
@@ -11,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from llm_clients import AnthropicClient, GeminiClient, OllamaClient
+from llm_clients import AnthropicClient, GeminiClient
 from parser import ParserUnavailable, parse_command
 
 COMMANDS = HERE / "examples" / "commandes.json"
@@ -51,13 +50,9 @@ def evaluate(client, cases):
 def make_client(name, model=None):
     if name == "gemini":
         return GeminiClient(model)
-    if name == "ollama":
-        if not model:
-            raise SystemExit("ollama: give the model, e.g. py intelligence/evaluate.py ollama qwen2.5:3b")
-        return OllamaClient(model)
     if name == "anthropic":
         return AnthropicClient(model)
-    raise SystemExit("provider: gemini, ollama or anthropic")
+    raise SystemExit("provider: gemini or anthropic")
 
 
 def main(argv):

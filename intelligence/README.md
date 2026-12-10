@@ -16,7 +16,7 @@ phrase ──► parser.parse_command ──► contrat B ──► backend ─�
 |---|---|
 | `schemas.py` | Contrat B (`ContractB`), réponse du LLM (`ParsedCommand`), contrat C (`SemanticResponse`, `Location`), plan (`PlanResult`, `Step`) |
 | `parser.py` | `parse_command(texte, client)` → `ContractB`. Une seule relance si la sortie est mal formée ; `ParserUnavailable` si le LLM ne répond pas |
-| `llm_clients.py` | `GeminiClient`, `OllamaClient`, `AnthropicClient` : tous exposent `complete(system, user)` |
+| `llm_clients.py` | `GeminiClient`, `AnthropicClient` : tous exposent `complete(system, user)` |
 | `planner.py` | `build_plan(réponse, base, mission_id)` → plan déterministe en 5 étapes, ou refus avec le code reçu |
 | `evaluate.py` | Évaluation par lot sur `examples/commandes.json` (comparaison des LLM, CdC §8.2.1) |
 | `examples/` | Commandes de test et réponses sémantiques d'exemple (sources indiquées dans chaque fichier) |
@@ -41,8 +41,6 @@ GEMINI_MODEL=<nom du modèle Gemini choisi>
 ```
 
 La clé part uniquement dans l'en-tête `x-goog-api-key` ; elle n'apparaît ni dans l'URL ni dans les messages d'erreur. Le modèle n'est pas fixé dans le code : il est choisi après la comparaison (voir `RAPPORT_LLM.md`).
-
-En local, sans clé : `OllamaClient("<modèle>")` avec Ollama lancé sur `localhost:11434`.
 
 ## Entrées et sorties
 
@@ -96,7 +94,6 @@ Dans l'application, c'est le backend (`backend/app/integrations/intelligence.py`
 
 ```
 .venv\Scripts\python intelligence/evaluate.py gemini
-.venv\Scripts\python intelligence/evaluate.py ollama <modèle>
 ```
 
 ## Limites connues

@@ -1,18 +1,5 @@
 import os, requests
 
-class OllamaClient:
-    """Local model, free. Install Ollama, then: ollama pull <model>"""
-    def __init__(self, model: str, url="http://localhost:11434"):
-        self.model, self.url = model, url
-    def complete(self, system: str, user: str, timeout=30) -> str:
-        r = requests.post(f"{self.url}/api/chat", timeout=timeout, json={
-            "model": self.model, "stream": False, "format": "json",
-            "options": {"temperature": 0},
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": user}]})
-        r.raise_for_status()
-        return r.json()["message"]["content"]
-
 class GeminiClient:
     """Hosted API (Google). Needs GEMINI_API_KEY and GEMINI_MODEL in .env, never in Git.
 

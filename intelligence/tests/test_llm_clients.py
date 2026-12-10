@@ -3,7 +3,7 @@ import json
 import pytest
 import requests
 
-from llm_clients import GeminiClient, OllamaClient
+from llm_clients import GeminiClient
 from parser import ParserUnavailable, parse_command
 
 ANSWER = {"intent": "deliver", "item_query": "gants", "destination_query": "salle 204",
@@ -66,8 +66,3 @@ def test_gemini_failure_makes_the_parser_unavailable(monkeypatch, body, status):
     with pytest.raises(ParserUnavailable):
         parse_command("Envoie des gants à la salle 204", GeminiClient("m", "k"))
 
-
-def test_ollama_call_is_unchanged(monkeypatch):
-    sent = fake_post(monkeypatch, {"message": {"content": json.dumps(ANSWER)}})
-    assert parse_command("Envoie des gants à la salle 204", OllamaClient("m")).item_query == "gants"
-    assert (sent["timeout"], sent["json"]["model"]) == (30, "m")

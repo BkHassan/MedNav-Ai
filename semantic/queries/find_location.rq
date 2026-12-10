@@ -1,0 +1,17 @@
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?zone ?name ?x ?y ?yaw
+WHERE {
+    ?zone rdfs:label ?name ;
+          med:poseX ?x ;
+          med:poseY ?y ;
+          med:poseYaw ?yaw .
+
+    FILTER(
+        CONTAINS(
+            LCASE(STR(?name)),
+            LCASE(STR(?searchTerm))
+        )
+    )
+}

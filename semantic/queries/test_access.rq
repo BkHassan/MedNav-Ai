@@ -1,0 +1,6 @@
+PREFIX med: <http://mednav.ai/ontology#>
+
+ASK {
+    med:RoleStandard med:autoriseCategorie ?category .
+    med:MedicamentDemo med:appartientCategorie ?category .
+}

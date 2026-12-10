@@ -1,0 +1,135 @@
+@prefix med: <http://mednav.ai/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+
+# Zones de la clinique
+
+med:Stock
+    rdf:type med:Stockage ;
+    rdfs:label "Stock principal" ;
+    med:poseX "2.0"^^xsd:decimal ;
+    med:poseY "3.0"^^xsd:decimal ;
+    med:poseYaw "0.0"^^xsd:decimal .
+
+med:PharmaciePrincipale
+    rdf:type med:Pharmacie ;
+    rdfs:label "Pharmacie principale" .
+
+med:Salle204
+    rdf:type med:Salle ;
+    rdfs:label "Salle 204" ;
+    med:poseX "8.0"^^xsd:decimal ;
+    med:poseY "4.0"^^xsd:decimal ;
+    med:poseYaw "1.57"^^xsd:decimal .
+
+# Equipements
+
+med:KitPansement
+    rdf:type med:Materiel ;
+    rdfs:label "Kit de pansement" ;
+    med:estStockeDans med:Stock ;
+    med:quantiteDisponible "15"^^xsd:integer ;
+    med:quantiteReservee "2"^^xsd:integer .
+
+med:Seringue
+    rdf:type med:Materiel ;
+    rdfs:label "Seringue" ;
+    med:estStockeDans med:Stock ;
+    med:quantiteDisponible "50"^^xsd:integer ;
+    med:quantiteReservee "5"^^xsd:integer .
+
+med:Gants
+    rdf:type med:Materiel ;
+    rdfs:label "Gants médicaux" ;
+    med:estStockeDans med:Stock ;
+    med:quantiteDisponible "100"^^xsd:integer ;
+    med:quantiteReservee "10"^^xsd:integer .
+
+# Medicament fictif pour les tests
+
+med:MedicamentDemo
+    rdf:type med:MedicamentFictif ;
+    rdfs:label "Paracétamol fictif" ;
+    skos:altLabel "paracétamol"@fr,
+                  "paracetamol"@fr,
+                  "médicament de démonstration"@fr,
+                  "medicament de demonstration"@fr ;
+    med:estStockeDans med:PharmaciePrincipale ;
+    med:quantiteDisponible "20"^^xsd:integer ;
+    med:quantiteReservee "0"^^xsd:integer ;
+    med:appartientCategorie med:CategorieMedicament .
+
+# User roles
+
+med:RoleStandard
+    rdf:type med:InfirmiereStandard .
+
+med:RoleMajeure
+    rdf:type med:InfirmiereMajeure .
+
+# Permissions
+
+med:RoleStandard
+    med:autoriseCategorie med:CategorieMateriel .
+
+med:RoleMajeure
+    med:autoriseCategorie med:CategorieMateriel,
+                         med:CategorieMedicament,
+                         med:CategorieDossier .
+
+# Equipment categories
+
+med:KitPansement
+    med:appartientCategorie med:CategorieMateriel .
+
+med:Seringue
+    med:appartientCategorie med:CategorieMateriel .
+
+med:Gants
+    med:appartientCategorie med:CategorieMateriel .
+
+med:MedicamentDemo
+    med:appartientCategorie med:CategorieMedicament .
+
+# Restricted medical document
+
+med:ReceptionPrincipale
+    rdf:type med:Reception ;
+    rdfs:label "Reception principale" ;
+    med:poseX "4.0"^^xsd:decimal ;
+    med:poseY "3.0"^^xsd:decimal ;
+    med:poseYaw "0.0"^^xsd:decimal .
+
+med:BureauMedicalRestreint
+    rdf:type med:BureauMedical ;
+    rdfs:label "Bureau medical restreint" ;
+    med:poseX "6.0"^^xsd:decimal ;
+    med:poseY "4.0"^^xsd:decimal ;
+    med:poseYaw "1.57"^^xsd:decimal .
+
+med:DossierDemo
+    rdf:type med:DossierFictif ;
+    rdfs:label "Dossier de demonstration" ;
+    med:estStockeDans med:ReceptionPrincipale ;
+    med:destinationFixe med:BureauMedicalRestreint ;
+    med:quantiteDisponible "1"^^xsd:integer ;
+    med:quantiteReservee "0"^^xsd:integer ;
+    med:appartientCategorie med:CategorieDossier .
+
+# Synonymes des articles
+
+med:KitPansement
+    skos:altLabel "pansements",
+                 "kit pansement",
+                 "trousse de pansement"@fr .
+
+med:Gants
+    skos:altLabel "gants",
+                 "gants jetables"@fr .
+
+med:Seringue
+    skos:altLabel "seringues",
+                 "seringue médicale"@fr .

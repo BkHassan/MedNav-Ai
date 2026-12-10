@@ -117,7 +117,7 @@ Une fois les services réels branchés et une base `mednav_test` disponible :
 
 ```powershell
 $env:TEST_DATABASE_URL = "mysql+pymysql://mednav:<mot de passe>@localhost:3306/mednav_test?charset=utf8mb4"
-$env:LLM_BACKEND = "ollama"; $env:LLM_MODEL = "<modèle>"; $env:PLANNER_BACKEND = "intelligence"
+$env:LLM_BACKEND = "gemini"; $env:PLANNER_BACKEND = "intelligence"  # GEMINI_API_KEY et GEMINI_MODEL dans .env
 $env:SEMANTIC_BACKEND = "<client réel>"; $env:NAVIGATION_BACKEND = "<client réel>"
 $env:ACCEPTANCE_OUT_OF_STOCK_COMMAND = "<demande d'un article à stock nul>"
 pytest tests/backend/test_acceptance.py -rs

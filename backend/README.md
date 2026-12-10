@@ -150,8 +150,9 @@ Médicament demandé par une infirmière standard : `"status": "REJECTED"`,
 | `SECRET_KEY` | Signature des sessions : une longue valeur aléatoire |
 | `DATABASE_URL` | Connexion MySQL |
 | `FRONTEND_ORIGIN` | Seule origine autorisée par CORS, avec cookies |
-| `LLM_BACKEND`, `SEMANTIC_BACKEND`, `PLANNER_BACKEND`, `NAVIGATION_BACKEND` | `mock`, vide, ou `ollama` (LLM) et `intelligence` (planificateur) ; voir [Services externes](app/integrations/README.md) |
-| `LLM_MODEL` | Modèle Ollama, obligatoire avec `LLM_BACKEND=ollama` |
+| `LLM_BACKEND`, `SEMANTIC_BACKEND`, `PLANNER_BACKEND`, `NAVIGATION_BACKEND` | `mock`, vide, ou `gemini` (LLM), `yahya` (sémantique) et `intelligence` (planificateur) ; voir [Services externes](app/integrations/README.md) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Clé et modèle Gemini, obligatoires avec `LLM_BACKEND=gemini` ; la clé reste dans `.env` |
+| `LLM_TIMEOUT` | Secondes par appel à Gemini, 20 par défaut |
 | `TEST_DATABASE_URL` | Facultative : base MySQL des tests |
 
 Une session dure 8 heures. En production, le cookie de session n'est envoyé

@@ -23,10 +23,15 @@ remplie avec des mocks.
 `intelligence.py` appelle le code de `intelligence/` sans le modifier :
 
 ```
-LLM_BACKEND=ollama
-LLM_MODEL=<modèle déjà téléchargé avec "ollama pull">
+LLM_BACKEND=gemini
+GEMINI_API_KEY=<clé, seulement dans .env>
+GEMINI_MODEL=<modèle Gemini, par exemple celui de .env>
+LLM_TIMEOUT=20
 PLANNER_BACKEND=intelligence
 ```
+
+Le parser passe par `GeminiClient` de `intelligence/llm_clients.py`. La clé
+part dans l'en-tête `x-goog-api-key`, jamais dans l'URL ni dans les journaux.
 
 | Réponse du code de Soufian | Côté Flask |
 |---|---|
@@ -34,8 +39,8 @@ PLANNER_BACKEND=intelligence
 | `needs_clarification`, ou JSON invalide deux fois | `REJECTED`, `NEEDS_CLARIFICATION` |
 | `intent: "unsupported"` (absent du contrat) | Traité comme une demande à clarifier |
 | Article ou destination de plus de 255 caractères | `FAILED`, `INVALID_RESPONSE` |
-| Délai dépassé (30 s par appel, deux appels au plus) | `FAILED`, `SERVICE_TIMEOUT` |
-| Ollama injoignable ou en erreur | `FAILED`, `SERVICE_UNAVAILABLE` |
+| Délai dépassé (`LLM_TIMEOUT`, 20 s par défaut, deux appels au plus) | `FAILED`, `SERVICE_TIMEOUT` |
+| Gemini injoignable, clé refusée, modèle inconnu ou demande bloquée | `FAILED`, `SERVICE_UNAVAILABLE` |
 | Plan différent des lieux vérifiés | `FAILED`, `INVALID_RESPONSE` |
 
 Points à voir avec Soufian :
@@ -53,10 +58,11 @@ Points à voir avec Soufian :
 5. `README.md` et `requirements.txt` de `intelligence/` sont vides. Les exemples,
    les tests et la comparaison de LLM (CdC §8.2) manquent.
 
-Essai avec un vrai LLM (12 commandes françaises, ignoré par défaut) :
+Essai avec Gemini (12 commandes françaises, ignoré par défaut). La clé est lue
+dans l'environnement, sinon dans `.env` :
 
 ```powershell
-$env:TEST_LLM_MODEL = "<modèle>"; pytest tests/backend/test_intelligence.py
+$env:TEST_LLM_MODEL = "<modèle Gemini>"; pytest tests/backend/test_intelligence.py
 ```
 
 ## Service sémantique de Yahya

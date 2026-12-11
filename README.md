@@ -6,7 +6,7 @@ A nurse types a delivery request in French on her phone, for example *« Apporte
 
 ## Contents
 
-[The problem](#the-problem) · [The solution](#the-solution) · [Architecture](#architecture) · [Design decisions](#design-decisions-and-trade-offs) · [Implementation](#implementation) · [Results](#results) · [Intended use and limitations](#intended-use-and-limitations)
+[The problem](#the-problem) · [The solution](#the-solution) · [Architecture](#architecture) · [Design decisions](#design-decisions-and-trade-offs) · [Implementation](#implementation) · [Results](#results) · [Intended use and limitations](#intended-use-and-limitations) · [Getting started](#getting-started) · [Tests and evaluation](#tests-and-evaluation) · [Roadmap](#roadmap) · [Project layout](#project-layout)
 
 ## The problem
 
@@ -128,7 +128,7 @@ After the two deliveries, the dressing-kit stock in Fuseki went from 15 to 13 an
 | Parser and planner tests / semantic tests / contract C checks | 41 / 31 / 6 of 6 passed |
 | Web app tests | 40 passed |
 
-The time to a final status is mostly the simulated robot's steps, polled once a second, plus one Gemini call. The semantic refusals take about 4 s, nearly all of it Gemini. The web app tests are sensitive to machine load: with the API, worker, Vite, and Fuseki all running, 2 history tests hit their 5 s limit; they pass when run alone.
+The time to a final status is mostly the simulated robot's steps, polled once a second, plus one Gemini call. A refusal takes about 4 s, one Gemini call included. The web app tests are sensitive to machine load: with the API, worker, Vite, and Fuseki all running, 2 history tests hit their 5 s limit; they pass when run alone.
 
 ## Intended use and limitations
 
@@ -145,3 +145,100 @@ The time to a final status is mostly the simulated robot's steps, polled once a 
 - **Gemini sets the pace and the quota.** Each request costs one or two model calls; free-tier quotas are small, and a slow answer ends in `SERVICE_TIMEOUT` after 20 s.
 - **Scope of the CdC V1.** Loading and unloading are virtual, there are two nurse roles, and notifications stay in the web app. Login attempts are not rate-limited, and the ontology has no demonstrated OWL inference yet.
 - **Security.** The Gemini key lives only in `.env`, which Git ignores, and travels in a request header, never in a URL or a log. Passwords are stored as scrypt hashes. Development accounts share one password and must never reach a real deployment.
+
+## Getting started
+
+Requires Python 3.12, Node.js, MySQL 8, Java 17 with [Apache Jena Fuseki 5.6](https://jena.apache.org/download/) (Fuseki 6 needs Java 21), and a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Commands are for PowerShell, from the repository root.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend/requirements-dev.txt -r intelligence/requirements.txt -r semantic/requirements.txt
+Copy-Item .env.example .env      # then replace the placeholders
+mysql -u root -p --default-character-set=utf8mb4 -e "source database/setup_dev.sql"
+```
+
+Start Fuseki and load the ontology, the data, and the synonyms as described in [semantic/FUSEKI.md](semantic/FUSEKI.md). Then, in three terminals:
+
+```powershell
+flask --app backend/wsgi.py run          # API on http://localhost:5000
+python backend/worker.py                 # runs the missions; without it they stay CREATED
+cd frontend; npm install; npm run dev    # web app on http://localhost:5173
+```
+
+The development accounts (`amina.standard`, `lina.standard`, `sara.majeure`, `nora.majeure`) and their shared password are listed in [backend/README.md](backend/README.md#base-de-données).
+
+### Configuration
+
+Settings are read from `.env` (see [.env.example](.env.example)).
+
+| Variable | Value for the full local run | Meaning |
+|---|---|---|
+| `SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGIN` | your values | Session signing, MySQL connection, the web app's exact origin |
+| `LLM_BACKEND` | `gemini` | `mock` uses a pattern-based parser, no API call |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | your key, `gemini-3.5-flash-lite` | Required with `gemini`; the key stays in `.env` |
+| `LLM_TIMEOUT` | `20` | Seconds per Gemini call |
+| `SEMANTIC_BACKEND` | `yahya` | Fuseki on `localhost:3030`; `mock` uses fictitious data |
+| `PLANNER_BACKEND` | `intelligence` | The deterministic planner; `mock` gives the same plans |
+| `NAVIGATION_BACKEND` | `mock` | The simulated robot; the only one available today |
+| `TEST_DATABASE_URL` | optional | Enables the MySQL tests; the database name must end in `_test` |
+
+With `APP_ENV=production`, any `mock` is refused.
+
+## Tests and evaluation
+
+**Offline tests** (no Gemini call):
+
+```powershell
+pytest                                                  # backend; MySQL tests run when TEST_DATABASE_URL is set
+cd intelligence; pytest tests -o addopts=""; cd ..      # parser and planner
+cd semantic; pytest tests; cd ..                        # semantic service and stock
+python contracts/test_contracts.py                      # contract C, against Fuseki
+cd frontend; npm test; npm run lint; npm run build; cd ..
+```
+
+**End-to-end with the real parser code, semantic service, and planner** (a scripted model answer, a dedicated Fuseki dataset that the tests overwrite):
+
+```powershell
+$env:FUSEKI_TEST_DATASET = "http://localhost:3030/mednav_test"
+pytest tests/backend -k real_modules
+```
+
+**Live Gemini calls**, only when you opt in (the key must be in the environment for `evaluate.py`):
+
+```powershell
+$env:TEST_LLM_MODEL = "gemini-3.5-flash-lite"; pytest tests/backend/test_intelligence.py
+python intelligence/evaluate.py gemini                   # the 16 commands of examples/commandes.json
+```
+
+What the backend tests cover, requirement by requirement, is in [backend/docs/acceptance.md](backend/docs/acceptance.md).
+
+## Roadmap
+
+Planned, not implemented:
+
+- The ROS Bridge and Nav2 (contract D), and the Gazebo clinic of the CdC.
+- The agreed zone poses in `contracts/locations.yaml`, with the robot base and the pharmacy.
+- Team sign-off of contracts D and E, and answers to the open stock questions in [backend/docs/semantic-service.md](backend/docs/semantic-service.md).
+- A demonstrated OWL inference in the knowledge base.
+- Repeated evaluation runs instead of single ones, and login rate limiting.
+
+## Project layout
+
+```text
+frontend/            React web app (src/pages: dashboard, mission, history, login)
+backend/
+  app/               Flask: auth, missions, contracts, clients, mocks, orchestration, lifecycle, models
+  worker.py          mission worker (intake and execution loops)
+  docs/              acceptance, mission lifecycle, ROS Bridge and semantic service notes
+database/            MySQL schema, development accounts, setup script
+intelligence/        Gemini parser, deterministic planner, examples, evaluation, LLM report
+semantic/            ontology, data, synonyms, SPARQL queries, semantic and stock services, Fuseki guide
+contracts/           contract A (web API) and contract C (semantic request and response) schemas
+tests/               backend and web app tests
+robotics/, simulation/   reserved for the ROS 2 and Gazebo parts
+```
+
+## Publishing notes
+
+Keep real keys only in your local `.env`; the repository ships `.env.example` with placeholders.

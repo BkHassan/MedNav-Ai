@@ -61,7 +61,7 @@ def build_home(backends: Mapping[str, str]) -> Location:
     receive it: a real ROS Bridge must never get an invented pose.
     """
     if backends.get("navigation") != "mock":
-        raise ValueError("no verified robot base: only the simulated robot may use the fictitious one")
+        raise ValueError("no verified robot base: the fictitious one is for the simulated robot")
     return mocks.HOME
 
 

@@ -1,3 +1,7 @@
+import threading
+
+import worker
+
 FRONTEND = "http://localhost:5173"
 
 
@@ -40,3 +44,31 @@ def test_cors_allows_the_frontend_with_credentials(client):
 def test_cors_ignores_other_origins(client):
     response = client.get("/api/auth/me", headers={"Origin": "http://evil.example"})
     assert "Access-Control-Allow-Origin" not in response.headers
+
+
+def test_worker_starts_with_every_service_then_stops(app, monkeypatch, caplog):
+    class Lock:
+        def acquire(self):
+            return True
+
+    loops, intake_started = [], threading.Event()
+
+    def loop(app, action, stop):
+        loops.append(action.__name__)
+        if threading.current_thread() is not threading.main_thread():
+            return intake_started.set()
+        assert intake_started.wait(5)
+        raise KeyboardInterrupt  # Ctrl+C stops the worker
+
+    app.config["BACKENDS"] = dict.fromkeys(("llm", "semantic", "planner", "navigation"), "mock")
+    monkeypatch.setattr(worker, "load_dotenv", lambda path: None)
+    monkeypatch.setattr(worker.sys, "argv", ["worker.py"])
+    monkeypatch.setattr(worker, "create_app", lambda: app)
+    monkeypatch.setattr(worker, "WorkerLock", Lock)
+    monkeypatch.setattr(worker, "_loop", loop)
+    caplog.set_level("INFO")
+
+    worker.main()
+
+    assert sorted(loops) == ["execute", "run_once"]
+    assert "worker started with" in caplog.text and "worker stopped" in caplog.text

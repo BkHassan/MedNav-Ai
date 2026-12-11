@@ -55,7 +55,7 @@ def main() -> None:
     stop = threading.Event()
     # Interpreting a command can take long: it must not delay robot tracking.
     threading.Thread(target=_loop, args=(app, intake.run_once, stop), daemon=True).start()
-    app.logger.info("worker started with %s", backends, required=True)
+    app.logger.info("worker started with %s", backends)
     try:
         _loop(app, execute, stop)
     except KeyboardInterrupt:

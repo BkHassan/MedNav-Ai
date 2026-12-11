@@ -80,7 +80,7 @@ Fichiers : `test_acceptance.py` (A), `test_orchestration.py` (O),
 | # | Gravité | Défaut | État |
 |---|---|---|---|
 | D-01 | Moyenne | Après un échec ou un délai de navigation, l'événement d'incident mettait l'étape dans `message` au lieu de `step_id` | **Corrigé** (`transition(..., step_id=)`) ; détecté par T-10 |
-| D-02 | Bloquante | La pose de la base est fictive : `build_home` refuse tout service sémantique réel, donc le worker ne peut pas démarrer en réel | Ouvert : attend `contracts/locations.yaml` (Nizar, Yahya, Mohammed) |
+| D-02 | Bloquante | La pose de la base est fictive : `build_home` ne la donne qu'au robot simulé (`NAVIGATION_BACKEND=mock`), donc le worker ne peut pas démarrer avec un vrai ROS Bridge | Ouvert : attend `contracts/locations.yaml` (Nizar, Yahya, Mohammed) |
 | D-03 | Bloquante | Pas de client réel pour le ROS Bridge : la production refuse les mocks | Ouvert : `robotics/` est vide. Service sémantique et stock branchés (`SEMANTIC_BACKEND=yahya`) |
 | D-04 | Moyenne | Historique sans recherche ni filtres côté API (CdC §8.1, point 3) : avec la pagination, React ne peut pas filtrer tout l'historique | **Corrigé** : `q`, `status`, `requested_by` (contrat A 1.1) |
 | D-05 | Moyenne | `AnthropicClient` de Soufian inutilisable (`temperature` refusée, premier bloc supposé texte) | **Corrigé** par Soufian ; non utilisé, Gemini est retenu |

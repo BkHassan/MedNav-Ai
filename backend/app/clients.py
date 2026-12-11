@@ -55,9 +55,13 @@ def build_service(name: str, backends: Mapping[str, str], required: bool = False
 
 
 def build_home(backends: Mapping[str, str]) -> Location:
-    """The robot base. Will come from contracts/locations.yaml once agreed."""
-    if backends.get("semantic") != "mock":
-        raise ValueError("no verified robot base: only the fictitious one exists")
+    """The robot base. Will come from contracts/locations.yaml once agreed.
+
+    Until then only the fictitious base exists, and only the simulated robot may
+    receive it: a real ROS Bridge must never get an invented pose.
+    """
+    if backends.get("navigation") != "mock":
+        raise ValueError("no verified robot base: the fictitious one is for the simulated robot")
     return mocks.HOME
 
 

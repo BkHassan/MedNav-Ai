@@ -6,7 +6,7 @@ A nurse types a delivery request in French on her phone, for example *« Apporte
 
 ## Contents
 
-[The problem](#the-problem) · [The solution](#the-solution) · [Architecture](#architecture) · [Design decisions](#design-decisions-and-trade-offs) · [Implementation](#implementation)
+[The problem](#the-problem) · [The solution](#the-solution) · [Architecture](#architecture) · [Design decisions](#design-decisions-and-trade-offs) · [Implementation](#implementation) · [Results](#results) · [Intended use and limitations](#intended-use-and-limitations)
 
 ## The problem
 
@@ -101,3 +101,47 @@ Key mechanisms:
 - **Safe stock.** The reservation is journaled *before* the call. Delivered missions are committed; failed or refused ones are released; a mission interrupted after loading keeps its reservation, because the load is still on the robot (CdC 3.2).
 - **Traceable missions.** Every status change, step, navigation state, stock operation, and service error is an event in MySQL, with its source (`LLM`, `SEMANTIC`, `PLANNER`, `STOCK`, `ROS_BRIDGE`, `WORKER` or the nurse).
 - **Live page.** The mission page reads the mission every 2 s until a final status; the dashboard lists the requests of the day.
+
+## Results
+
+All figures below come from single runs on one Windows laptop, with Gemini `gemini-3.5-flash-lite`, Fuseki 5.6 in memory, MySQL 8, and the **simulated** robot. They show that the parts work together on known requests; a single run cannot show run-to-run variance.
+
+**Live run through the web stack** (2026-12-11): each request sent through Vite, Flask and the worker, exactly as the dashboard sends it, with the real parser, semantic service, and planner.
+
+| Request | Account | Result | Time to final status |
+|---|---|---|---|
+| *Apporte un kit de pansement à la salle 204* | standard | `COMPLETED`, five steps done | 25.7 s |
+| *Apporte le dossier de démonstration au bureau médical* | standard | `REJECTED`, `NOT_AUTHORIZED` | 4.3 s |
+| *Apporte un kit de pansement à la réception principale* | standard | `COMPLETED`, five steps done | 17.8 s |
+| *Apporte du paracétamol à la salle 204* | majeure | `REJECTED`, `POSE_NOT_FOUND` (the pharmacy has no pose yet) | 4.2 s |
+| *Apporte un kit de pansement à la salle 999* | standard | `REJECTED`, `DESTINATION_NOT_FOUND` | 5.1 s |
+| *Bonjour, comment vas-tu ?* | standard | `REJECTED`, `NEEDS_CLARIFICATION` | 4.3 s |
+
+After the two deliveries, the dressing-kit stock in Fuseki went from 15 to 13 and its reservations came back to their starting value: each delivery was counted once.
+
+| Measure | Result |
+|---|---|
+| Parser on `intelligence/examples/commandes.json` (16 French commands, 5 of them to clarify) | 16/16 correct, 0 LLM errors, 5.90 s mean latency (2026-12-11) |
+| Parser, 12 commands of the backend's real-LLM test | 11/12 (2026-12-10); the 12th exceeded the 20 s limit and passed 3 times out of 3 when run again |
+| 20 simultaneous reservations of the last unit, on Fuseki | exactly 1 accepted, in 3 runs out of 3 |
+| Backend tests, with MySQL and Fuseki | 362 passed, 24 skipped (12 opt in to real Gemini calls, 12 need the real robot) |
+| Parser and planner tests / semantic tests / contract C checks | 41 / 31 / 6 of 6 passed |
+| Web app tests | 40 passed |
+
+The time to a final status is mostly the simulated robot's steps, polled once a second, plus one Gemini call. The semantic refusals take about 4 s, nearly all of it Gemini. The web app tests are sensitive to machine load: with the API, worker, Vite, and Fuseki all running, 2 history tests hit their 5 s limit; they pass when run alone.
+
+## Intended use and limitations
+
+**Intended for:** demonstrating, in simulation, how a language model, a semantic knowledge base, and a strict backend can share the work of a delivery request without the model deciding anything it should not.
+
+**Not intended for:** real patients, real medicines, real medical files, or a real robot near people.
+
+- **No real robot yet.** The ROS Bridge, Nav2, and the Gazebo clinic (Mohammed and Nizar) are not in this repository. The robot is a mock that moves no one; its base pose is fictitious and is refused by any real bridge.
+- **Missing poses.** The pharmacy has no recorded pose, so every medicine request ends in `POSE_NOT_FOUND`, even for a senior nurse. That is the designed behavior: no pose is invented.
+- **Matching is literal.** SPARQL compares text by substring, without ignoring accents. An accented spelling needs a synonym (`skos:altLabel`) in the knowledge base, and *« salle 20 »* would match *Salle 204*.
+- **Some identifiers are provisional.** `seringues` and `medicament` are marked provisional in the semantic service; contracts D (navigation) and E (stock) are proposals not yet signed off by the team.
+- **Fuseki runs in memory.** A restart loses the reservations; the data must be reloaded, as described in [semantic/FUSEKI.md](semantic/FUSEKI.md).
+- **Small evaluation.** 16 parser commands and 6 live missions, single runs. Treat them as evidence the mechanism works, not as an accuracy figure.
+- **Gemini sets the pace and the quota.** Each request costs one or two model calls; free-tier quotas are small, and a slow answer ends in `SERVICE_TIMEOUT` after 20 s.
+- **Scope of the CdC V1.** Loading and unloading are virtual, there are two nurse roles, and notifications stay in the web app. Login attempts are not rate-limited, and the ontology has no demonstrated OWL inference yet.
+- **Security.** The Gemini key lives only in `.env`, which Git ignores, and travels in a request header, never in a URL or a log. Passwords are stored as scrypt hashes. Development accounts share one password and must never reach a real deployment.

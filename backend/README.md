@@ -157,8 +157,9 @@ SEMANTIC_BACKEND=yahya
 | Fuseki injoignable | `FAILED`, `SERVICE_UNAVAILABLE` |
 | Pas de réponse en 10 s | `FAILED`, `SERVICE_TIMEOUT` |
 
-Le worker refuse encore de démarrer avec `yahya` : la pose de la base du robot
-n'existe pas (`build_home`). Les tests de bout en bout s'en passent :
+La pose de la base du robot n'existe pas encore : le worker utilise la base
+fictive des mocks, seulement avec `NAVIGATION_BACKEND=mock` (`build_home`). Un
+vrai ROS Bridge ne reçoit jamais de pose inventée. Les tests de bout en bout :
 
 ```powershell
 $env:FUSEKI_TEST_DATASET = "http://localhost:3030/mednav_test"; pytest tests/backend -k real_modules

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app import create_app
-from app.clients import IMPLEMENTATIONS, build_service
+from app.clients import IMPLEMENTATIONS, build_home, build_service
 from app.config import ConfigError, load_config
 from app.contracts import (
     GoalState,
@@ -353,6 +353,14 @@ def test_configuration_chooses_the_implementation():
         assert build_service(name, {}) is None
         with pytest.raises(ValueError, match=f"{setting.upper()}_BACKEND"):
             build_service(name, {setting: "real"})
+
+
+@pytest.mark.parametrize("semantic", ["mock", "yahya"])
+def test_fictitious_base_goes_only_to_the_simulated_robot(semantic):
+    assert build_home({"semantic": semantic, "navigation": "mock"}) == HOME
+    for navigation in ("", "ros"):
+        with pytest.raises(ValueError, match="no verified robot base"):
+            build_home({"semantic": semantic, "navigation": navigation})
 
 
 def test_production_refuses_mocks(monkeypatch):

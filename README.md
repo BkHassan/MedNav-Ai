@@ -6,7 +6,7 @@ A nurse types a delivery request in French on her phone, for example *« Apporte
 
 ## Contents
 
-[The problem](#the-problem) · [The solution](#the-solution)
+[The problem](#the-problem) · [The solution](#the-solution) · [Architecture](#architecture) · [Design decisions](#design-decisions-and-trade-offs) · [Implementation](#implementation)
 
 ## The problem
 
@@ -40,3 +40,64 @@ Four principles shape the design:
 - **Knowledge, not guesses.** Items, categories, roles, zones, and poses live in an OWL ontology queried with SPARQL on Apache Jena Fuseki. A place without a recorded pose is refused (`POSE_NOT_FOUND`); nothing fills the gap.
 - **Strict contracts between the parts.** Each hand-off (A: web ↔ API, B: parser, C: semantic answer, D: navigation, E: stock) is a typed model that rejects unknown fields and wrong types. A plan that does not match the verified places is refused.
 - **State in the database, not in memory.** Mission statuses, steps, and an append-only event journal live in MySQL. The worker can be stopped at any moment and resumes where it was.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    N["Nurse\n(React, phone)"] -->|"contract A"| F["Flask API\n+ MySQL"]
+    F --> W["Worker"]
+    W -->|"text"| P["Parser\n(Gemini)"]
+    P -->|"contract B"| W
+    W -->|"role + words"| SEM["Semantic service\n(Fuseki, SPARQL)"]
+    SEM -->|"contract C"| W
+    W --> PL["Planner\n(deterministic)"]
+    W -->|"contract E"| ST["Stock\n(Fuseki)"]
+    W -->|"contract D"| R["Robot\n(ROS 2 / Nav2)"]
+```
+
+The order follows the delivery sequence of the CdC (figure 6): understand, verify, reserve one unit, go to the pickup zone, load virtually, go to the destination, deliver virtually, return to base.
+
+| Part | Owner | Role |
+|---|---|---|
+| **Web app** (React) | Hassan | Login, request form, live mission page, shared history with search and filters |
+| **API and worker** (Flask, MySQL) | Hassan | Sessions, validation, mission queue, statuses, event journal; calls every other part |
+| **Parser** (`intelligence/`) | Soufiane | French sentence to contract B, through Gemini; one retry if the output is malformed |
+| **Planner** (`intelligence/`) | Soufiane | Verified places to five ordered steps; no model involved |
+| **Semantic service** (`semantic/`) | Yahya | Ontology, data, SPARQL: item, permission, stock, poses, refusal codes; owns the stock |
+| **ROS Bridge, Nav2** (`robotics/`) | Mohammed | Not in this repository yet: the robot is simulated by a mock |
+| **Gazebo clinic** (`simulation/`) | Nizar | Not in this repository yet: zone poses and the robot base come from it |
+
+The worker runs two loops. Intake (parser, semantic check, planning, reservation) can take seconds, so it runs apart from execution (robot steps, stock settlement), which must never wait.
+
+## Design decisions and trade-offs
+
+| Decision | Why | Cost |
+|---|---|---|
+| **The LLM fills four fields, nothing more** | A model cannot invent an identifier, a right, or a pose if it is never asked for one | Synonyms depend on the knowledge base: a word it does not know is refused |
+| **Rights and places come from SPARQL** on an OWL ontology | Explicit, inspectable rules; the CdC asks for a semantic layer | Matching is by substring: *« salle 20 »* would find *Salle 204* |
+| **A deterministic planner** after the semantic check | Same input, same plan; a plan that uses an unverified place is rejected | No route optimization: always pickup, dropoff, base |
+| **The semantic service is the only stock owner** | One SPARQL update per operation, so Fuseki applies it in one transaction | Flask cannot read quantities by itself; it asks |
+| **Stock operations are idempotent by `mission_id`** | A lost answer is simply retried, without counting twice | A rebuilt MySQL restarts at `MIS-0001`, so Fuseki must be rebuilt with it |
+| **All state in MySQL, the worker polls** | A crash or restart loses nothing; one robot, one queue | Polling every second instead of events |
+| **Parts are called as Python modules**, not HTTP services | Fewer moving parts for a student project | Everything runs on one machine |
+| **The fictitious robot base is accepted only by the simulated robot** | A real ROS Bridge must never receive an invented pose | The real robot cannot run until the team agrees on the base pose |
+
+## Implementation
+
+| Layer | Technology |
+|---|---|
+| Web app | React 19, React Router, Vite; Vitest and Testing Library |
+| API | Flask 3.1, Flask-SQLAlchemy, Pydantic 2 (strict contracts) |
+| Database | MySQL 8: users, sessions, missions, steps, append-only events |
+| Parser | Gemini (`gemini-3.5-flash-lite`) through its REST API |
+| Knowledge base | OWL / RDF ontology, SPARQL, Apache Jena Fuseki 5.6, rdflib 7.6 |
+| Robot | Mock bridge in this repository; ROS 2 Jazzy, Nav2 and Gazebo Harmonic planned (CdC) |
+
+Key mechanisms:
+
+- **Sessions.** A random token in an HttpOnly cookie; MySQL keeps only its SHA-256 digest. The role is read again from MySQL on every request, so a change applies at once. A change sent from another origin is refused (403). A session lasts 8 hours.
+- **Bounded time.** 20 s per Gemini call (`LLM_TIMEOUT`), 10 s per semantic call, 10 minutes per navigation step. A service that does not answer gives `FAILED` with `SERVICE_TIMEOUT` or `SERVICE_UNAVAILABLE`; the next mission still runs.
+- **Safe stock.** The reservation is journaled *before* the call. Delivered missions are committed; failed or refused ones are released; a mission interrupted after loading keeps its reservation, because the load is still on the robot (CdC 3.2).
+- **Traceable missions.** Every status change, step, navigation state, stock operation, and service error is an event in MySQL, with its source (`LLM`, `SEMANTIC`, `PLANNER`, `STOCK`, `ROS_BRIDGE`, `WORKER` or the nurse).
+- **Live page.** The mission page reads the mission every 2 s until a final status; the dashboard lists the requests of the day.

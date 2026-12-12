@@ -45,30 +45,41 @@ Four principles shape the design:
 
 ```mermaid
 flowchart LR
-    N["Nurse\n(React, phone)"] -->|"contract A"| F["Flask API\n+ MySQL"]
-    F --> W["Worker"]
-    W -->|"text"| P["Parser\n(Gemini)"]
-    P -->|"contract B"| W
-    W -->|"role + words"| SEM["Semantic service\n(Fuseki, SPARQL)"]
-    SEM -->|"contract C"| W
-    W --> PL["Planner\n(deterministic)"]
-    W -->|"contract E"| ST["Stock\n(Fuseki)"]
-    W -->|"contract D"| R["Robot\n(ROS 2 / Nav2)"]
+    PH["Nurse's phone"] -->|"HTTPS, session"| UI["React / Vite dashboard<br/>M1 Hassan"]
+    subgraph APP["Application services (Windows)"]
+        UI -->|"contract A, REST / JSON"| F["Flask API and worker<br/>auth, orchestration<br/>M1 Hassan"]
+        F <-->|"SQL"| DB[("MySQL<br/>users, missions, audit<br/>M1 Hassan")]
+        F -->|"text"| L["LLM parser (Gemini)<br/>M2 Soufian"]
+        L -->|"contract B, validated JSON"| F
+        F -->|"item, destination, role"| S["Semantic service<br/>SPARQL / rules<br/>M3 Yahya"]
+        S -->|"contract C"| F
+        F -->|"verified places"| P["Mission planner<br/>M2 Soufian"]
+        P -->|"ordered steps"| F
+        F -->|"contract E: reserve, commit, release"| S
+        S <-->|"SPARQL"| FU[("Fuseki<br/>RDF / OWL / stock<br/>M3 Yahya")]
+    end
+    subgraph ROB["Ubuntu 24.04 VM, robotics: not in this repository yet"]
+        B["ROS Bridge HTTP<br/>M5 Mohammed"] <--> NAV["ROS 2 + Nav2<br/>M5 Mohammed"]
+        NAV <-->|"simulation"| G["Gazebo clinic, one floor<br/>M4 Nizar"]
+    end
+    F -.->|"contract D, internal HTTP (mock today)"| B
 ```
 
-The order follows the delivery sequence of the CdC (figure 6): understand, verify, reserve one unit, go to the pickup zone, load virtually, go to the destination, deliver virtually, return to base.
+The parts, owners and deployment follow CdC figure 3; the call order follows the sequence of figure 6. Where the two figures differ, the code follows figure 6: Flask calls the semantic service itself, then gives the verified places to the planner, while figure 3 draws the planner asking the semantic service. Contract C is the same either way.
+
+A mission goes through these steps: understand the request, check rights, location and stock, plan the steps, reserve one unit, wait in the queue, go to the pickup zone, load virtually, go to the destination, deliver virtually, and return to base. It becomes `COMPLETED` only after the return is confirmed (CdC 3.1, F-08). Stock changes go through the semantic service only, which keeps the stock in Fuseki (CdC 7.6).
 
 | Part | Owner | Role |
 |---|---|---|
 | **Web app** (React) | Hassan | Login, request form, live mission page, shared history with search and filters |
 | **API and worker** (Flask, MySQL) | Hassan | Sessions, validation, mission queue, statuses, event journal; calls every other part |
-| **Parser** (`intelligence/`) | Soufiane | French sentence to contract B, through Gemini; one retry if the output is malformed |
-| **Planner** (`intelligence/`) | Soufiane | Verified places to five ordered steps; no model involved |
+| **Parser** (`intelligence/`) | Soufian | French sentence to contract B, through Gemini; one retry if the output is malformed |
+| **Planner** (`intelligence/`) | Soufian | Verified places to five ordered steps (pickup, load, dropoff, deliver, return); no model involved |
 | **Semantic service** (`semantic/`) | Yahya | Ontology, data, SPARQL: item, permission, stock, poses, refusal codes; owns the stock |
-| **ROS Bridge, Nav2** (`robotics/`) | Mohammed | Not in this repository yet: the robot is simulated by a mock |
+| **ROS Bridge, Nav2** (`robotics/`) | Mohammed | Not in this repository yet: a mock bridge inside Flask stands in for it |
 | **Gazebo clinic** (`simulation/`) | Nizar | Not in this repository yet: zone poses and the robot base come from it |
 
-The worker runs two loops. Intake (parser, semantic check, planning, reservation) can take seconds, so it runs apart from execution (robot steps, stock settlement), which must never wait.
+The worker is part of the Flask backend: navigation must run outside the HTTP request (CdC 10.1). It runs two loops. Intake (parser, semantic check, planning, reservation) can take seconds, so it runs apart from execution (robot steps, stock settlement), which must never wait.
 
 ## Design decisions and trade-offs
 
@@ -80,7 +91,7 @@ The worker runs two loops. Intake (parser, semantic check, planning, reservation
 | **The semantic service is the only stock owner** | One SPARQL update per operation, so Fuseki applies it in one transaction | Flask cannot read quantities by itself; it asks |
 | **Stock operations are idempotent by `mission_id`** | A lost answer is simply retried, without counting twice | A rebuilt MySQL restarts at `MIS-0001`, so Fuseki must be rebuilt with it |
 | **All state in MySQL, the worker polls** | A crash or restart loses nothing; one robot, one queue | Polling every second instead of events |
-| **Parts are called as Python modules**, not HTTP services | Fewer moving parts for a student project | Everything runs on one machine |
+| **The application services are called as Python modules**; only contract D is HTTP | CdC figure 3 puts the parser, planner and semantic service beside Flask, and only the robotics in a separate Ubuntu VM | The application services all run on one machine |
 | **The fictitious robot base is accepted only by the simulated robot** | A real ROS Bridge must never receive an invented pose | The real robot cannot run until the team agrees on the base pose |
 
 ## Implementation

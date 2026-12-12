@@ -6,3 +6,5 @@ PyMySQL==1.2.4
 cryptography==51.0.0  # MySQL 8 password authentication
 python-dotenv==1.2.4
 pydantic==2.14.4
+requests==2.34.2  # used by intelligence/llm_clients.py and semantic/stock_service.py
+rdflib==7.6.0  # used by semantic/semantic_service.py

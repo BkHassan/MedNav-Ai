@@ -1,10 +1,9 @@
-"""Mission endpoints on a real MySQL database."""
+"""Mission endpoints on MySQL, or SQLite without it."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
-from app.extensions import db
-from app.models import MissionStatus, MissionStep
-from app.services.missions import get_mission
+from app.missions import get_mission
+from app.models import MissionStatus, MissionStep, db
 
 COMMAND = {"command": "Apporte un kit de pansement a la salle 204"}
 
@@ -12,9 +11,9 @@ COMMAND = {"command": "Apporte un kit de pansement a la salle 204"}
 def test_creation_returns_the_official_response(log_in):
     response = log_in("nora.majeure").post("/api/missions", json=COMMAND)
     assert response.status_code == 201
-    mission_id = response.json.pop("mission_id")
-    assert mission_id.startswith("MIS-")
-    assert response.json == {"status": "CREATED", "requested_by": "USR-004"}
+    body = response.json
+    assert body.pop("mission_id").startswith("MIS-")
+    assert body == {"status": "CREATED", "requested_by": "USR-004"}
 
 
 def test_detail_of_a_new_mission(log_in):
@@ -62,3 +61,60 @@ def test_history_is_shared_between_accounts_and_paginated(log_in):
     assert senior.get("/api/missions?per_page=2").json == first
     assert [m["mission_id"] for m in senior.get("/api/missions?page=2&per_page=2").json["items"]] == [ids[0]]
     assert senior.get("/api/missions?page=9").json["items"] == []
+
+
+def test_history_search_looks_in_the_command_item_destination_and_author(api, log_in):
+    standard, senior = log_in("amina.standard"), log_in("sara.majeure")
+    kit = standard.post("/api/missions", json=COMMAND).json["mission_id"]
+    gloves = senior.post("/api/missions", json={"command": "Apporte des gants"}).json["mission_id"]
+    standard.post("/api/missions", json={"command": "Livre 100% des compresses au bureau"})
+    with api.app_context():
+        mission = get_mission(gloves)
+        mission.item_query, mission.dropoff_zone_id = "gants nitrile", "salle_201"
+        db.session.commit()
+
+    def found(query):
+        return [m["mission_id"] for m in standard.get(f"/api/missions?{query}").json["items"]]
+
+    assert found("q=PANSEMENT") == [kit]
+    assert found("q=nitrile") == found("q=salle_201") == found("q=Sara") == [gloves]
+    assert found("q=%20pansement%20") == [kit]  # surrounding spaces are ignored
+    assert len(found("q=100%25")) == 1
+    assert found("q=0_%25") == []  # % and _ are literal, not wildcards
+    assert found("q=absent") == []
+
+
+def test_history_filters_by_status_and_author_and_combines_them(api, log_in):
+    standard, senior = log_in("amina.standard"), log_in("sara.majeure")
+    ids = [b.post("/api/missions", json=COMMAND).json["mission_id"] for b in (standard, senior, standard)]
+    with api.app_context():
+        get_mission(ids[2]).status = MissionStatus.REJECTED
+        db.session.commit()
+
+    def found(query):
+        page = senior.get(f"/api/missions?{query}").json
+        return [m["mission_id"] for m in page["items"]], page["total"]
+
+    assert found("requested_by=USR-001") == ([ids[2], ids[0]], 2)
+    assert found("status=REJECTED") == ([ids[2]], 1)
+    assert found("status=CREATED&requested_by=USR-001") == ([ids[0]], 1)
+    assert found("status=CREATED&requested_by=USR-003&q=pansement") == ([ids[1]], 1)
+    assert found("requested_by=USR-999") == ([], 0)
+
+
+def test_history_of_one_day_uses_the_bounds_sent_by_react(api, log_in):
+    browser = log_in()
+    ids = [browser.post("/api/missions", json=COMMAND).json["mission_id"] for _ in range(3)]
+    day = datetime(2026, 12, 5, 23, 0, tzinfo=timezone.utc)  # midnight in Casablanca (UTC+1)
+    with api.app_context():
+        for mission_id, created in zip(ids, [day - timedelta(seconds=1), day, day + timedelta(hours=23)]):
+            get_mission(mission_id).created_at = created
+        db.session.commit()
+
+    def found(query):
+        return [m["mission_id"] for m in browser.get(f"/api/missions?{query}").json["items"]]
+
+    since, until = "2026-12-05T23:00:00.000Z", "2026-12-06T23:00:00%2B00:00"
+    assert found(f"since={since}&until={until}") == [ids[2], ids[1]]  # newest first
+    assert found(f"until={since}") == [ids[0]]
+    assert found(f"since={until}") == []

@@ -1,12 +1,11 @@
-"""Login, session and logout on a real MySQL database."""
+"""Login, session and logout on MySQL, or SQLite without it."""
 
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import select, update
 
-from app.extensions import db
-from app.models import Role, User, UserSession, utc_now
+from app.models import Role, User, UserSession, db, utc_now
 
 
 def code(response):

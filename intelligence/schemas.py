@@ -1,24 +1,33 @@
 from enum import Enum
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-# ---------- Contract B: parser outpu (hassan) t ----------
+# ---------- LLM answer (internal to the parser) ----------
 class Intent(str, Enum):
     DELIVER = "deliver"
-    UNSUPPORTED = "unsupported"   # medical question, joke, etc. (propose in contracts/)
+    UNSUPPORTED = "unsupported"   # medical question, joke, etc. Never leaves the parser.
 
 
 class ParsedCommand(Strict):
+    """What the LLM must return. parse_command turns it into ContractB."""
     intent: Intent
     item_query: Optional[str] = None
     destination_query: Optional[str] = None
-    needs_clarification: bool
-    clarification_question: Optional[str] = None   # propose in contracts/
+    needs_clarification: StrictBool               # "false" (string) is refused
+    clarification_question: Optional[str] = None  # not in contract B: dropped
+
+
+# ---------- Contract B (CdC 7.3): the only output of the parser ----------
+class ContractB(Strict):
+    intent: Literal["deliver"]
+    item_query: Optional[str]
+    destination_query: Optional[str]
+    needs_clarification: StrictBool
 
 
 # ---------- Contract C: semantic service output (yahia) ----------

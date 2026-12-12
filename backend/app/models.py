@@ -3,13 +3,13 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, Text, event
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import Enum, ForeignKey, Text, UniqueConstraint, event, false, true
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
-from werkzeug.security import check_password_hash, generate_password_hash
 
-from .extensions import db
+db = SQLAlchemy()
 
 
 class Role(StrEnum):
@@ -33,10 +33,22 @@ class MissionStatus(StrEnum):
     INTERRUPTED = "INTERRUPTED"
 
 
-class StepStatus(StrEnum):
-    """Contract D states. A step that has not started has no status."""
+class NavigationStatus(StrEnum):
+    """States of a navigation goal in the ROS Bridge (contract D)."""
 
     ACCEPTED = "ACCEPTED"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    CANCELED = "CANCELED"
+
+
+class StepStatus(StrEnum):
+    """Status of a mission step. A step that has not started has none.
+
+    The CdC names StepStatus without its values: these reuse contract D's words.
+    """
+
     RUNNING = "RUNNING"
     SUCCEEDED = "SUCCEEDED"
     FAILED = "FAILED"
@@ -72,7 +84,7 @@ class User(db.Model):
     full_name: Mapped[str]
     password_hash: Mapped[str]
     role: Mapped[Role] = mapped_column(Enum(Role))
-    active: Mapped[bool] = mapped_column(default=True)
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 
     missions: Mapped[list["Mission"]] = relationship(
@@ -82,12 +94,6 @@ class User(db.Model):
     @property
     def public_id(self) -> str:
         return f"USR-{self.id:03d}"
-
-    def set_password(self, password: str) -> None:
-        self.password_hash = generate_password_hash(password)
-
-    def check_password(self, password: str) -> bool:
-        return check_password_hash(self.password_hash, password)
 
 
 class UserSession(db.Model):
@@ -103,10 +109,12 @@ class UserSession(db.Model):
 
 class Mission(db.Model):
     __tablename__ = "missions"
+    __table_args__ = (UniqueConstraint("requested_by", "idempotency_key"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     requested_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     command_text: Mapped[str] = mapped_column(Text)
+    idempotency_key: Mapped[str | None]
     status: Mapped[MissionStatus] = mapped_column(
         Enum(MissionStatus), default=MissionStatus.CREATED
     )
@@ -116,7 +124,7 @@ class Mission(db.Model):
     item_id: Mapped[str | None]
     pickup_zone_id: Mapped[str | None]
     dropoff_zone_id: Mapped[str | None]
-    delivered: Mapped[bool] = mapped_column(default=False)
+    delivered: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     queued_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -148,6 +156,7 @@ class MissionStep(db.Model):
     y: Mapped[float | None]
     yaw: Mapped[float | None]
     status: Mapped[StepStatus | None] = mapped_column(Enum(StepStatus))
+    navigation_status: Mapped[NavigationStatus | None] = mapped_column(Enum(NavigationStatus))
     goal_id: Mapped[str | None]
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -161,8 +170,11 @@ class MissionEvent(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     mission_id: Mapped[int] = mapped_column(ForeignKey("missions.id"))
     type: Mapped[str]
+    source: Mapped[str]
     from_status: Mapped[MissionStatus | None] = mapped_column(Enum(MissionStatus))
     to_status: Mapped[MissionStatus | None] = mapped_column(Enum(MissionStatus))
+    reason_code: Mapped[str | None]
+    step_id: Mapped[str | None]
     message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 

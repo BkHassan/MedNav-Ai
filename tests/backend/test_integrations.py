@@ -1,27 +1,33 @@
 """Contracts, mocks and their failure scenarios. No MySQL, network or delay."""
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
 from app import create_app
+from app.clients import IMPLEMENTATIONS, build_home, build_service
 from app.config import ConfigError, load_config
-from app.integrations.base import InvalidPayload, ServiceTimeout, ServiceUnavailable, read_payload
-from app.integrations.mocks import (
+from app.contracts import (
+    GoalState,
+    InvalidPayload,
+    NavigationGoal,
+    SemanticResponse,
+    ServiceTimeout,
+    ServiceUnavailable,
+    read_payload,
+    verify_plan,
+)
+from app.mocks import (
     HOME,
     MockCommandParser,
     MockMissionPlanner,
     MockNavigationBridge,
     MockSemanticService,
+    MockStockService,
 )
-from app.integrations.navigation import GoalState, NavigationGoal
-from app.integrations.semantic import SemanticResponse
-from app.integrations.services import IMPLEMENTATIONS, build_service
-from app.models import Role, StepStatus
+from app.models import NavigationStatus, Role
 
-ACCEPTED, RUNNING, SUCCEEDED, FAILED, CANCELED = StepStatus
+ACCEPTED, RUNNING, SUCCEEDED, FAILED, CANCELED = NavigationStatus
 
 # Official examples of the CdC
 CONTRACT_B = {
@@ -137,12 +143,37 @@ def test_senior_nurse_is_allowed_restricted_items(item, place):
         {"dropoff": CONTRACT_C["dropoff"] | {"frame": "odom"}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": float("nan")}},
         {"dropoff": CONTRACT_C["dropoff"] | {"x": "8.0"}},
+        {"pickup": CONTRACT_C["pickup"] | {"yaw": None}},
+        {"pickup": CONTRACT_C["pickup"] | {"y": float("inf")}},
+        {"pickup": CONTRACT_C["pickup"] | {"zone_id": ""}},
+        {"pickup": CONTRACT_C["pickup"] | {"zone_id": "z" * 65}},
+        {"pickup": {"zone_id": "stock"}},
+        {"item_id": "i" * 256},
+        {"reason_code": "OUT_OF_STOCK"},
+        {"allowed": False, "reason_code": "R" * 65},
         {"unexpected": 1},
     ],
 )
 def test_malformed_semantic_answer_is_never_an_authorization(change):
     semantic = MockSemanticService()
     semantic.reply_with(CONTRACT_C | change)
+    with pytest.raises(InvalidPayload, match="SemanticResponse"):
+        semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
+
+
+@pytest.mark.parametrize("code", ["DESTINATION_NOT_FOUND", "POSE_NOT_FOUND"])
+@pytest.mark.parametrize("missing", ["pickup", "dropoff"])
+def test_unresolved_place_is_a_refusal_not_an_invalid_answer(code, missing):
+    """Semantic module: allowed and available, but a place without a pose."""
+    semantic = MockSemanticService()
+    semantic.reply_with(CONTRACT_C | {missing: None, "reason_code": code})
+    verified = semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
+    assert (verified.allowed, verified.available, verified.reason_code) == (True, True, code)
+
+
+def test_incomplete_answer_without_a_code_is_invalid():
+    semantic = MockSemanticService()
+    semantic.reply_with(CONTRACT_C | {"dropoff": None})
     with pytest.raises(InvalidPayload, match="SemanticResponse"):
         semantic.check(Role.MAJEURE, "kit de pansement", "salle 204")
 
@@ -175,31 +206,42 @@ def test_plan_with_an_unverified_place_is_refused():
     for bad in (moved, reordered, incomplete, other_mission):
         planner.reply_with(bad)
         with pytest.raises(InvalidPayload, match="Plan"):
-            planner.build_plan("MIS-0001", VERIFIED, HOME)
+            verify_plan(planner.build_plan("MIS-0001", VERIFIED, HOME), "MIS-0001", VERIFIED, HOME)
 
 
-def test_mock_planner_matches_soufians_planner(monkeypatch):
-    # His modules import each other by bare name, so the folder goes on the path.
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "intelligence"))
-    for name in ("schemas", "planner"):
-        monkeypatch.delitem(sys.modules, name, raising=False)
-    import planner
-    import schemas
+# --- Contract E: stock (provisional operations, see backend/docs/semantic-service.md)
 
-    semantic = MockSemanticService()
-    answers = [
-        VERIFIED,
-        semantic.check(Role.STANDARD, "gants", "salle 204"),
-        semantic.check(Role.STANDARD, "dossier de démonstration", "bureau médical"),
-    ]
-    for answer in answers:
-        real = planner.build_plan(
-            schemas.SemanticResponse(**answer.model_dump()),
-            schemas.Location(**HOME.model_dump()),
-            "MIS-0001",
-        )
-        mock = MockMissionPlanner().build_plan("MIS-0001", answer, HOME)
-        assert mock.model_dump() == real.model_dump(mode="json")
+
+@pytest.fixture
+def stock():
+    stock = MockStockService()
+    stock.free["kit_pansement"] = 2
+    return stock
+
+
+def test_finding_an_item_reserves_nothing(stock):
+    assert MockSemanticService().check(Role.STANDARD, "kit de pansement", "salle 204").available
+    stock.commit("MIS-0001")
+    assert (stock.free["kit_pansement"], stock.delivered) == (2, [])
+
+
+def test_repeated_stock_operations_count_once(stock):
+    assert [stock.reserve("MIS-0001", "kit_pansement") for _ in range(3)] == [True] * 3
+    assert stock.free["kit_pansement"] == 1
+    stock.commit("MIS-0001")
+    stock.commit("MIS-0001")
+    assert (stock.free["kit_pansement"], stock.delivered) == (1, ["MIS-0001"])
+
+    stock.reserve("MIS-0002", "kit_pansement")
+    stock.release("MIS-0002")
+    stock.release("MIS-0002")
+    assert stock.free["kit_pansement"] == 1
+
+
+def test_missions_cannot_reserve_more_than_the_stock(stock):
+    missions = ("MIS-0001", "MIS-0002", "MIS-0003")
+    assert [stock.reserve(m, "kit_pansement") for m in missions] == [True, True, False]
+    assert stock.reserve("MIS-0004", "unknown") is False
 
 
 # --- Contract D: ROS Bridge
@@ -274,6 +316,10 @@ def test_unreachable_bridge_receives_nothing(bridge, goal):
         (NavigationGoal, CONTRACT_D | {"password": "x"}),
         (GoalState, {"goal_id": "G1", "status": "ARRIVED"}),
         (GoalState, {"status": "RUNNING"}),
+        (GoalState, {"goal_id": "", "status": "RUNNING"}),
+        (GoalState, {"goal_id": "G" * 65, "status": "RUNNING"}),
+        (NavigationGoal, CONTRACT_D | {"target": CONTRACT_D["target"] | {"frame": "odom"}}),
+        (NavigationGoal, CONTRACT_D | {"target": CONTRACT_D["target"] | {"yaw": float("nan")}}),
     ],
 )
 def test_malformed_goal_or_state_is_refused(model, body):
@@ -301,10 +347,20 @@ def test_imposed_service_error_is_raised_once(error):
 
 def test_configuration_chooses_the_implementation():
     for name, choices in IMPLEMENTATIONS.items():
-        assert isinstance(build_service(name, {name: "mock"}), choices["mock"])
+        # One service owns the stock: it has no setting of its own.
+        setting = "semantic" if name == "stock" else name
+        assert isinstance(build_service(name, {setting: "mock"}), choices["mock"])
         assert build_service(name, {}) is None
-        with pytest.raises(ValueError, match=f"{name.upper()}_BACKEND"):
-            build_service(name, {name: "real"})
+        with pytest.raises(ValueError, match=f"{setting.upper()}_BACKEND"):
+            build_service(name, {setting: "real"})
+
+
+@pytest.mark.parametrize("semantic", ["mock", "yahya"])
+def test_fictitious_base_goes_only_to_the_simulated_robot(semantic):
+    assert build_home({"semantic": semantic, "navigation": "mock"}) == HOME
+    for navigation in ("", "ros"):
+        with pytest.raises(ValueError, match="no verified robot base"):
+            build_home({"semantic": semantic, "navigation": navigation})
 
 
 def test_production_refuses_mocks(monkeypatch):

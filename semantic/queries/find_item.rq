@@ -1,0 +1,28 @@
+
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT DISTINCT ?item ?label ?location ?quantity
+WHERE {
+    VALUES ?searchTerm { __SEARCH_TERM__ }
+
+    ?item rdfs:label ?label ;
+          med:estStockeDans ?location ;
+          med:quantiteDisponible ?quantity .
+
+    {
+        ?item rdfs:label ?matchedLabel .
+    }
+    UNION
+    {
+        ?item skos:altLabel ?matchedLabel .
+    }
+
+    FILTER(
+        CONTAINS(
+            LCASE(STR(?matchedLabel)),
+            LCASE(STR(?searchTerm))
+        )
+    )
+}

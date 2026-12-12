@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 import pytest
 
 from app import create_app
@@ -50,12 +48,6 @@ def test_missing_setting_is_refused(monkeypatch, name, value):
         load_config("development")
 
 
-def test_production_refuses_a_short_secret(monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "change-me")
-    with pytest.raises(ConfigError, match="SECRET_KEY"):
-        load_config("production")
-
-
 @pytest.mark.parametrize(
     "origin", ["*", "http://*", "localhost:5173", "http://localhost:5173/app"]
 )
@@ -68,13 +60,3 @@ def test_invalid_frontend_origin_is_refused(monkeypatch, origin):
 def test_trailing_slash_is_removed_from_the_origin(monkeypatch):
     monkeypatch.setenv("FRONTEND_ORIGIN", "http://localhost:5173/")
     assert load_config("development").FRONTEND_ORIGIN == "http://localhost:5173"
-
-
-def test_session_duration_is_configurable(monkeypatch):
-    monkeypatch.delenv("SESSION_HOURS", raising=False)
-    assert load_config("development").SESSION_LIFETIME == timedelta(hours=8)
-    monkeypatch.setenv("SESSION_HOURS", "2")
-    assert load_config("development").SESSION_LIFETIME == timedelta(hours=2)
-    monkeypatch.setenv("SESSION_HOURS", "0")
-    with pytest.raises(ConfigError, match="SESSION_HOURS"):
-        load_config("development")

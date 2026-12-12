@@ -2,7 +2,6 @@ import os
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-MIN_SECRET_LENGTH = 32
 SERVICES = ("llm", "semantic", "planner", "navigation")
 
 
@@ -14,6 +13,9 @@ class Config:
     TESTING = False
     LOG_LEVEL = "INFO"
     MAX_CONTENT_LENGTH = 16 * 1024
+    # Replace connections that MySQL closed while the backend was idle.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    NAVIGATION_TIMEOUT = timedelta(minutes=10)  # for one step
     SESSION_LIFETIME = timedelta(hours=8)
     SESSION_COOKIE_NAME = "mednav_session"
     SESSION_COOKIE_HTTPONLY = True
@@ -24,7 +26,6 @@ class Config:
         self.SECRET_KEY = _required("SECRET_KEY")
         self.SQLALCHEMY_DATABASE_URI = _required("DATABASE_URL")
         self.FRONTEND_ORIGIN = _origin(_required("FRONTEND_ORIGIN"))
-        self.SESSION_LIFETIME = _hours("SESSION_HOURS", default=self.SESSION_LIFETIME)
         # e.g. {"llm": "mock"}. An empty value means "not connected".
         self.BACKENDS = {
             name: os.environ.get(f"{name.upper()}_BACKEND", "").strip() for name in SERVICES
@@ -57,10 +58,6 @@ class ProductionConfig(Config):
 
     def __init__(self):
         super().__init__()
-        if len(self.SECRET_KEY) < MIN_SECRET_LENGTH:
-            raise ConfigError(
-                f"SECRET_KEY must have at least {MIN_SECRET_LENGTH} characters in production"
-            )
         if "mock" in self.BACKENDS.values():
             raise ConfigError("Mocks return fictitious data and are refused in production")
 
@@ -84,15 +81,6 @@ def _required(name: str) -> str:
     if not value:
         raise ConfigError(f"{name} is not set (see .env.example)")
     return value
-
-
-def _hours(name: str, default: timedelta) -> timedelta:
-    value = os.environ.get(name, "").strip()
-    if not value:
-        return default
-    if not (value.isascii() and value.isdigit() and 1 <= int(value) <= 24 * 30):
-        raise ConfigError(f"{name} must be a whole number of hours between 1 and 720")
-    return timedelta(hours=int(value))
 
 
 def _origin(value: str) -> str:

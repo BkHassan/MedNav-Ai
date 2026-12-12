@@ -1,0 +1,10 @@
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?role ?category ?item ?label
+WHERE {
+    ?role med:autoriseCategorie ?category .
+    ?item med:appartientCategorie ?category ;
+          rdfs:label ?label .
+}
+ORDER BY ?role ?label

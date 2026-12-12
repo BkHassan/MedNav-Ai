@@ -1,0 +1,28 @@
+PREFIX med: <http://mednav.ai/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+# Comme find_item.rq : une zone est trouvée par son libellé ou par un
+# synonyme (skos:altLabel). DISTINCT : trouvée par les deux, elle reste unique.
+SELECT DISTINCT ?zone ?name ?x ?y ?yaw
+WHERE {
+    ?zone rdfs:label ?name ;
+          med:poseX ?x ;
+          med:poseY ?y ;
+          med:poseYaw ?yaw .
+
+    {
+        ?zone rdfs:label ?matchedLabel .
+    }
+    UNION
+    {
+        ?zone skos:altLabel ?matchedLabel .
+    }
+
+    FILTER(
+        CONTAINS(
+            LCASE(STR(?matchedLabel)),
+            LCASE(STR(?searchTerm))
+        )
+    )
+}

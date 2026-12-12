@@ -2,13 +2,11 @@
 
 import pytest
 
-from app import create_app
-from app.integrations.inventory import InventoryItem
+from app import auth, create_app, missions
+from app.contracts import InventoryItem
 from app.models import Role, User
-from app.routes.guards import role_required
-from app.services import auth, missions
 
-PUBLIC = {"health.health", "auth.login", "auth.logout", "static"}
+PUBLIC = {"auth.login", "auth.logout", "static"}
 
 
 @pytest.fixture
@@ -29,18 +27,6 @@ def test_every_route_is_private_unless_listed(app, client):
         method = (rule.methods - {"HEAD", "OPTIONS"}).pop()
         response = client.open(rule.rule.replace("<mission_id>", "MIS-0001"), method=method)
         assert error(response) == (401, "UNAUTHENTICATED"), rule
-
-
-def test_role_required(app, signed_in):
-    @app.get("/api/senior-only")
-    @role_required(Role.MAJEURE)
-    def senior_only():
-        return {}
-
-    client = app.test_client()
-    assert error(client.get("/api/senior-only?role=MAJEURE")) == (403, "FORBIDDEN")
-    signed_in.role = Role.MAJEURE
-    assert client.get("/api/senior-only").status_code == 200
 
 
 @pytest.mark.parametrize("origin", ["http://evil.example", "null"])
@@ -98,9 +84,16 @@ def test_invalid_command_is_refused(client, signed_in, monkeypatch, body):
 
 
 @pytest.mark.parametrize(
-    "query", ["page=0", "page=-1", "page=abc", "page=9999999999", "per_page=0", "per_page=101", "x=1"]
+    "query",
+    [
+        "page=0", "page=-1", "page=abc", "page=9999999999", "per_page=0", "per_page=101", "x=1",
+        "q=", "q=%20%20", f"q={'k' * 101}", "status=DONE", "status=completed",
+        "requested_by=4", "requested_by=USR-4", "requested_by=USR-0004", "requested_by=usr-004",
+        "since=yesterday", "since=2026-12-06T00:00:00", "until=2026-12-06",
+        "since=2026-12-06T00:00:00Z&until=2026-12-05T00:00:00Z",
+    ],
 )
-def test_invalid_pagination_is_refused(client, signed_in, query):
+def test_invalid_history_query_is_refused(client, signed_in, query):
     assert error(client.get(f"/api/missions?{query}")) == (400, "VALIDATION_ERROR")
 
 

@@ -30,6 +30,8 @@ CREATE TABLE missions (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   requested_by      INT UNSIGNED NOT NULL,
   command_text      TEXT         NOT NULL,
+  -- Optional, sent by React: the same key never creates a second mission
+  idempotency_key   VARCHAR(64)  CHARACTER SET ascii COLLATE ascii_bin NULL,
   status            ENUM('CREATED', 'INTERPRETING', 'VALIDATING', 'QUEUED',
                          'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                          'DELIVERING', 'RETURNING', 'COMPLETED',
@@ -49,7 +51,7 @@ CREATE TABLE missions (
   started_at        DATETIME(6)  NULL,
   finished_at       DATETIME(6)  NULL,
   PRIMARY KEY (id),
-  KEY ix_missions_requested_by (requested_by),
+  UNIQUE KEY uq_missions_idempotency (requested_by, idempotency_key),
   KEY ix_missions_queue (status, queued_at),
   CONSTRAINT fk_missions_requested_by FOREIGN KEY (requested_by) REFERENCES users (id)
 ) ENGINE = InnoDB;
@@ -65,8 +67,10 @@ CREATE TABLE mission_steps (
   x           DOUBLE       NULL,
   y           DOUBLE       NULL,
   yaw         DOUBLE       NULL,
-  -- NULL means not started. The values are those of contract D
-  status      ENUM('ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
+  -- Status of the step itself, virtual ones included. NULL means not started
+  status      ENUM('RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
+  -- Last state given by the ROS Bridge (contract D). NULL for virtual steps
+  navigation_status ENUM('ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELED') NULL,
   -- Command identifier returned by the ROS Bridge
   goal_id     VARCHAR(64)  NULL,
   started_at  DATETIME(6)  NULL,
@@ -86,6 +90,8 @@ CREATE TABLE mission_events (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   mission_id  INT UNSIGNED NOT NULL,
   type        VARCHAR(32)  NOT NULL,
+  -- Who caused it: a user (USR-004), a service (LLM, ROS_BRIDGE...), WORKER or OPERATOR
+  source      VARCHAR(16)  NOT NULL,
   from_status ENUM('CREATED', 'INTERPRETING', 'VALIDATING', 'QUEUED',
                    'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                    'DELIVERING', 'RETURNING', 'COMPLETED',
@@ -94,6 +100,8 @@ CREATE TABLE mission_events (
                    'TO_PICKUP', 'PICKING_UP', 'TO_DESTINATION',
                    'DELIVERING', 'RETURNING', 'COMPLETED',
                    'REJECTED', 'FAILED', 'INTERRUPTED') NULL,
+  reason_code VARCHAR(64)  NULL,
+  step_id     VARCHAR(16)  NULL,
   message     TEXT         NULL,
   created_at  DATETIME(6)  NOT NULL,
   PRIMARY KEY (id),

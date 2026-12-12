@@ -3,9 +3,11 @@
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DatabaseError, IntegrityError
+from werkzeug.security import generate_password_hash
 
+from app.missions import get_mission, list_missions
 from app.models import Mission, MissionEvent, MissionStatus, MissionStep, Role, User
-from app.services.missions import get_mission, list_missions
+from worker import WorkerLock
 
 
 @pytest.fixture
@@ -14,8 +16,12 @@ def nurse(session):
 
 
 def add_user(session, username, role=Role.STANDARD):
-    user = User(username=username, full_name=username.title(), role=role)
-    user.set_password("secret")
+    user = User(
+        username=username,
+        full_name=username.title(),
+        role=role,
+        password_hash=generate_password_hash("secret"),
+    )
     session.add(user)
     session.commit()
     return user
@@ -48,12 +54,12 @@ def test_mission_is_persisted_with_author_and_utc_timestamp(session, nurse):
 def test_detail_returns_ordered_steps_and_events(session, nurse):
     mission = add_mission(session, nurse)
     mission.steps = [step(2), step(1, x=2.0, y=3.0, yaw=0.0)]
-    session.add(MissionEvent(mission=mission, type="STATUS", to_status=MissionStatus.CREATED))
+    session.add(MissionEvent(mission=mission, type="STATUS", source="WORKER", to_status=MissionStatus.CREATED))
     session.flush()
     session.add(
         MissionEvent(
             mission=mission,
-            type="STATUS",
+            type="STATUS", source="WORKER",
             from_status=MissionStatus.CREATED,
             to_status=MissionStatus.INTERPRETING,
         )
@@ -122,7 +128,7 @@ def test_unknown_status_is_refused_by_mysql(session, nurse):
 
 
 def test_records_with_history_cannot_be_deleted(session, nurse):
-    mission = add_mission(session, nurse, events=[MissionEvent(type="STATUS")])
+    mission = add_mission(session, nurse, events=[MissionEvent(type="STATUS", source="WORKER")])
     for record in (nurse, mission):
         session.delete(record)
         with pytest.raises(IntegrityError):
@@ -131,7 +137,7 @@ def test_records_with_history_cannot_be_deleted(session, nurse):
 
 
 def test_events_are_append_only(session, nurse):
-    mission = add_mission(session, nurse, events=[MissionEvent(type="STATUS")])
+    mission = add_mission(session, nurse, events=[MissionEvent(type="STATUS", source="WORKER")])
     mission.events[0].message = "rewritten"
     with pytest.raises(RuntimeError, match="append-only"):
         session.commit()
@@ -147,3 +153,13 @@ def test_seed_creates_both_roles(session, run_sql_file):
     assert [u.public_id for u in users] == ["USR-001", "USR-002", "USR-003", "USR-004"]
     assert {u.role for u in users} == {Role.STANDARD, Role.MAJEURE}
     assert users[0].full_name == "Amina Démo"
+
+
+def test_only_one_worker_can_run(session):
+    first, second = WorkerLock(), WorkerLock()
+    try:
+        assert first.acquire() and first.is_held()
+        assert not second.acquire() and not second.is_held()
+    finally:
+        first.close()
+        second.close()
